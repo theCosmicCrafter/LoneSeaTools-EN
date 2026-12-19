@@ -98,7 +98,7 @@ REVERSE_SYSTEM_PROMPT = _REVERSE_BASE_PROMPT + "\n\n" + _REVERSE_PROMPT
 
 
 def _language_override_text(language: str, user_prompt: str) -> str:
-    if language == "chinese":
+    if language.lower() == "chinese":
         return "Chinese"
     if language == "English":
         return "English"
