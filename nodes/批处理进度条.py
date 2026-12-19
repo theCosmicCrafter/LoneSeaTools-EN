@@ -1,20 +1,20 @@
 import os
 import sys
 import math
-import numpy as np  # 新增导入
-import torch  # 新增导入
+import numpy as np  # new import
+import torch  # new import
 from PIL import Image, ImageDraw, ImageFont
 import comfy
 import folder_paths
 
 class GuhaiBatchProgress:
     """
-    孤海批处理进度条
-    输入总数和当前序号，生成进度条图像
+    Goohai Batch Processing Progress Bar
+    Input total count and current index to generate progress bar image
     """
     @classmethod
     def INPUT_TYPES(cls):
-        # 获取字体目录
+        # Get font directory
 
         current_dir = os.path.dirname(os.path.abspath(__file__))
         parent_dir = os.path.dirname(current_dir)
@@ -39,15 +39,15 @@ class GuhaiBatchProgress:
 
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "generate_progress"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧 Goohai Toolbox/Logic"
 
     def generate_progress(self, total, current, background_color, progress_color, text_color, font_size, font_name):
-        # 创建画布
+        # Create canvas
         width, height = 1024, 384
         image = Image.new("RGB", (width, height), self.hex_to_rgb(background_color))
         draw = ImageDraw.Draw(image)
 
-        # 绘制进度条
+        # Draw progress bar
         progress_width = width * min(current, total) // total
         progress_height = 5
         radius = progress_height // 2
@@ -57,11 +57,11 @@ class GuhaiBatchProgress:
             fill=self.hex_to_rgb(progress_color)
         )
 
-        # 处理文字
+        # Process text
         text = f"{min(current, total)}/{total}"
         font_path = None
         
-        # 加载字体
+        # load_font
         if font_name != "default" and font_name:
             current_dir = os.path.dirname(os.path.abspath(__file__))
             parent_dir = os.path.dirname(current_dir)
@@ -77,17 +77,17 @@ class GuhaiBatchProgress:
             font = ImageFont.load_default()
             font = font.font_variant(size=font_size)
 
-        # 计算文字位置
+        # Calculate the text position
         text_bbox = draw.textbbox((0, 0), text, font=font)
         text_w = text_bbox[2] - text_bbox[0]
         text_h = text_bbox[3] - text_bbox[1]
         x = (width - text_w) // 2
-        y = progress_height + 10  # 距离进度条10px
+        y = progress_height + 10  # 10px distance from progress bar
 
-        # 绘制文字
+        # Draw text
         draw.text((x, y), text, fill=self.hex_to_rgb(text_color), font=font)
 
-         # 转换为ComfyUI兼容格式
+         # Convert to ComfyUI compatible format
         pil_image = image.convert("RGB")
         numpy_image = np.array(pil_image).astype(np.float32) / 255.0
         tensor_image = torch.from_numpy(numpy_image)[None,]
@@ -97,11 +97,11 @@ class GuhaiBatchProgress:
         hex_color = hex_color.lstrip('#')
         return tuple(int(hex_color[i:i+2], 16) for i in (0, 2, 4))
 
-# 注册节点
+# Register node
 NODE_CLASS_MAPPINGS = {
     "GuhaiBatchProgress_孤海批处理进度条": GuhaiBatchProgress
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuhaiBatchProgress_孤海批处理进度条": "孤海批处理进度条 🐋"
+    "GuhaiBatchProgress_孤海批处理进度条": "Goohai Batch Progress Bar 🐋"
 }

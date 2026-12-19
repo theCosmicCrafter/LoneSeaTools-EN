@@ -110,18 +110,18 @@ function clearPreview(node) {
 }
 
 function findSaveFlag(node) {
-    const widget = node.widgets?.find((item) => item.name === "保存视频");
+    const widget = node.widgets?.find((item) => item.name === "save_video");
     return widget ? Boolean(widget.value) : true;
 }
 
 function findFrameRate(node) {
-    const widget = node.widgets?.find((item) => item.name === "帧率");
+    const widget = node.widgets?.find((item) => item.name === "fps");
     const fps = Number(widget?.value);
     return Number.isFinite(fps) && fps > 0 ? fps : null;
 }
 
 function installSaveToggle(node) {
-    const saveWidget = node.widgets?.find((entry) => entry.name === "保存视频");
+    const saveWidget = node.widgets?.find((entry) => entry.name === "save_video");
     if (!saveWidget || saveWidget.__ghAvmCallbackInstalled) return;
 
     const originalCallback = saveWidget.callback;
@@ -686,7 +686,7 @@ function createWidget(node, reference) {
         const mute = document.createElement("button");
         mute.type = "button";
         mute.className = "gh-avm-mute";
-        mute.title = "静音/取消静音";
+        mute.title = "Mute/Unmute";
         mute.textContent = "🔊";
         mute.style.display = "none";
 

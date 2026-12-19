@@ -7,13 +7,13 @@ from aiohttp import web
 
 
 class MarriageRegistrationCloth:
-    """结婚登记照服装选择节点 — 孤海"""
+    """Node for Selecting Marriage Registration Photo Attire — Goohai"""
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "服装序号": ("INT", {
+                "clothing_index": ("INT", {
                     "default": 1,
                     "min": 0,
                     "max": 512,
@@ -29,9 +29,9 @@ class MarriageRegistrationCloth:
     RETURN_TYPES = ("IMAGE",)
     RETURN_NAMES = ("image",)
     FUNCTION = "execute"
-    CATEGORY = "💧孤海工具箱/证件照"
+    CATEGORY = "💧 Goohai Toolbox/ID Photo"
 
-    # ── 路径与文件列表 ──────────────────────────────
+    # ── Paths and File List ──────────────────────────────
     @classmethod
     def _image_dir(cls):
         return os.path.join(
@@ -50,27 +50,27 @@ class MarriageRegistrationCloth:
             if f.lower().endswith(('.png', '.jpg', '.jpeg', '.bmp', '.webp'))
         )
 
-    # ── 执行 ────────────────────────────────────────
-    def execute(self, 服装序号, cloth_name=""):
+    # ── Execution ────────────────────────────────────────
+    def execute(self, clothing_index, cloth_name=""):
         files = self._image_files()
 
 
-        if 服装序号 == 0:
-            # 创建纯色图像
+        if clothing_index == 0:
+            # Create solid color image
             img = Image.new('RGB', (1024, 512), '#6c1e27')
             arr = np.array(img, dtype=np.float32) / 255.0
             return (torch.from_numpy(arr).unsqueeze(0),)
 
         if not files:
-            # 如果没有图片文件，也返回纯色图像
+            # If no image files, also return solid color image
             img = Image.new('RGB', (1024, 512), '#6c1e27')
             arr = np.array(img, dtype=np.float32) / 255.0
             return (torch.from_numpy(arr).unsqueeze(0),)
 
-        # 正常情况：处理有效的服装序号
-        idx = max(0, min(服装序号 - 1, len(files) - 1))
+        # Normal case: process valid clothing index
+        idx = max(0, min(clothing_index - 1, len(files) - 1))
         
-        # 如果cloth_name存在且在files中，优先使用cloth_name
+        # If cloth_name exists and is in files, prioritize using cloth_name
         if cloth_name and cloth_name in files:
             idx = files.index(cloth_name)
 
@@ -83,7 +83,7 @@ class MarriageRegistrationCloth:
         return (torch.from_numpy(arr).unsqueeze(0),)
 
 
-# ═══════════════════ API 路由 ═══════════════════════
+# ═══════════════════ API Routes ═══════════════════════
 @PromptServer.instance.routes.get("/marriage_registration/list")
 async def _api_list(request):
     return web.json_response({
@@ -102,10 +102,10 @@ async def _api_image(request):
     return web.FileResponse(p)
 
 
-# ═══════════════════ 注册 ═══════════════════════════
+# ═══════════════════ Registration ═══════════════════════════
 NODE_CLASS_MAPPINGS = {
     "结婚登记照服装_孤海": MarriageRegistrationCloth,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "结婚登记照服装_孤海": "结婚登记照服装 孤海",
+    "结婚登记照服装_孤海": "Marriage Registration Photo Attire Goohai",
 }

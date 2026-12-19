@@ -121,11 +121,11 @@ class GoohaiAnyExists:
                     Any = value
                     if str(gh_input_type).upper() == "ANY":
                         gh_input_type = {
-                            "图像": "IMAGE", "遮罩": "MASK", "音频": "AUDIO",
-                            "视频": "VIDEO", "模型": "MODEL", "CLIP": "CLIP",
-                            "VAE": "VAE", "字符串": "STRING", "条件": "CONDITIONING",
-                            "Latent": "LATENT", "整数": "INT", "浮点": "FLOAT",
-                            "布尔": "BOOLEAN", "Any": "ANY",
+                            "image": "IMAGE", "mask": "MASK", "audio": "AUDIO",
+                            "video": "VIDEO", "model": "MODEL", "CLIP": "CLIP",
+                            "VAE": "VAE", "STRING": "STRING", "CONDITIONING": "CONDITIONING",
+                            "Latent": "LATENT", "int": "INT", "float": "FLOAT",
+                            "BOOLEAN": "BOOLEAN", "ANY": "ANY",
                         }.get(key, key)
                     break
         input_type = self._runtime_type(Any, gh_input_type)

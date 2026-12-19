@@ -1,103 +1,103 @@
 
-颜色预设 = {
-    "白":     "#FFFFFF",
-    "蓝":       "#0d89d0",
-    "红":     "#9b0302",
-    "黑":     "#000000",
-    "灰":       "#808080",
-    "湖蓝":     "#769ba2",
-    "毕业蓝": "#62c2fc",
-    "深蓝":     "#01648d",
-    "海马体蓝":       "#095498",
-    "水蓝":     "#c2e8f3",
-    "司法蓝":     "#428eda",
-    "天真蓝":     "#7389ae",
-    "粉蓝":     "#9ecad7",
-    "浅蓝":     "#81cffd",
-    "祖玛绿":       "#37a3bf",
-    "果绿":     "#7fa08f",
-    "橄榄绿":     "#9c9a71",
-    "松绿":     "#1c6959",
-    "抹茶绿":     "#a1ba90",
-    "登记红":  "#760404",
-    "豆沙红":     "#86404a",
-    "石榴红":     "#e60213",
-    "正红":     "#be0201",
-    "粉色":     "#fbc6d6",
-    "浅粉":     "#f6d7dd",
-    "浅紫":     "#d2c2e9",
-    "鹅黄":   "#ecd56b",
-    "奶茶":     "#c7ae90",
-    "蜜瓜橙":     "#ce9b6c",
-    "香槟色":       "#b19e97",
-    "高级灰":     "#505050",
-    "简灰":     "#cfd0d2",
-    "深灰":       "#747277",
-    "落日黄":     "#F4A460",
-    "午夜黑":  "#2e2e30",
+color_preset = {
+    "white":     "#FFFFFF",
+    "blue":       "#0d89d0",
+    "red":     "#9b0302",
+    "black":     "#000000",
+    "gray":       "#808080",
+    "lake_blue":     "#769ba2",
+    "graduation_blue": "#62c2fc",
+    "dark_blue":     "#01648d",
+    "hippocampus_blue":       "#095498",
+    "water_blue":     "#c2e8f3",
+    "judicial_blue":     "#428eda",
+    "tianzhenlan":     "#7389ae",
+    "pink_blue":     "#9ecad7",
+    "light_blue":     "#81cffd",
+    "zuma_green":       "#37a3bf",
+    "fruit_green":     "#7fa08f",
+    "olive_green":     "#9c9a71",
+    "pine_green":     "#1c6959",
+    "matcha_green":     "#a1ba90",
+    "registration_red":  "#760404",
+    "bean_paste_red":     "#86404a",
+    "pomegranate_red":     "#e60213",
+    "true_red":     "#be0201",
+    "pink":     "#fbc6d6",
+    "light_pink":     "#f6d7dd",
+    "light_purple":     "#d2c2e9",
+    "goose_yellow":   "#ecd56b",
+    "milk_tea":     "#c7ae90",
+    "honeydew_orange":     "#ce9b6c",
+    "champagne_color":       "#b19e97",
+    "medium_gray":     "#505050",
+    "light_gray":     "#cfd0d2",
+    "dark_gray":       "#747277",
+    "sunset_yellow":     "#F4A460",
+    "midnight_black":  "#2e2e30",
 }
 
 
-自定义标识 = "自定义"
+custom_id = "Custom"
 
 
-class 常用颜色孤海:
+class common_color_lonely_sea:
     """
     常用颜色🔵孤海
-    从预设颜色中选取，或通过取色器自定义颜色，
-    输出十六进制颜色字符串（如 #FFFFFF）。
+    Select from preset colors or customize via color picker,
+    Output hex color string (e.g., #FFFFFF).
     """
 
     @classmethod
     def INPUT_TYPES(cls):
-        # 下拉菜单：预设颜色名称 + "自定义"
-        颜色选项列表 = list(颜色预设.keys()) + [自定义标识]
+        # Dropdown menu: preset color names + "Custom"
+        color_options_list = list(color_preset.keys()) + [custom_id]
 
         return {
             "required": {
-                "选择颜色": (颜色选项列表, {"default": 颜色选项列表[0]}),
+                "select_color": (color_options_list, {"default": color_options_list[0]}),
             },
             "optional": {
-                "自定义颜色": ("GHCOLOR", {"default": "#242730"}),
+                "custom_color": ("GHCOLOR", {"default": "#242730"}),
             },
         }
 
-    # 节点输出类型
+    # Node output type
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("T",)
-    FUNCTION = "获取颜色"
-    CATEGORY = "💧孤海工具箱/颜色"
+    FUNCTION = "Get color"
+    CATEGORY = "💧 Goohai Toolbox/Color"
     OUTPUT_NODE = False
 
-    def 获取颜色(self, 选择颜色, 自定义颜色="#213D50"):
-        if 选择颜色 == 自定义标识:
-            # 使用取色器的值
-            颜色结果 = self.规范化颜色(自定义颜色)
+    def get_color(self, select_color, custom_color="#213D50"):
+        if select_color == custom_id:
+            # Use color picker value
+            color_result = self.normalize_color(custom_color)
         else:
-            # 从预设字典中取值
-            颜色结果 = 颜色预设.get(选择颜色, "#000000")
+            # Get value from preset dictionary
+            color_result = color_preset.get(select_color, "#000000")
 
-        return (颜色结果,)
+        return (color_result,)
 
     @staticmethod
-    def 规范化颜色(颜色值):
-        """确保颜色值为 #RRGGBB 格式"""
-        颜色值 = 颜色值.strip()
-        if not 颜色值.startswith("#"):
-            颜色值 = "#" + 颜色值
-        # 处理短格式 #RGB -> #RRGGBB
-        if len(颜色值) == 4:
-            颜色值 = "#" + 颜色值[1]*2 + 颜色值[2]*2 + 颜色值[3]*2
-        return 颜色值.upper()
+    def normalize_color(color_value):
+        """Ensure Color Value is #RRGGBB Format"""
+        color_value = color_value.strip()
+        if not color_value.startswith("#"):
+            color_value = "#" + color_value
+        # Process short format #RGB -> #RRGGBB
+        if len(color_value) == 4:
+            color_value = "#" + color_value[1]*2 + color_value[2]*2 + color_value[3]*2
+        return color_value.upper()
 
 
 # ============================================
-# 节点注册映射
+# Node registration mapping
 # ============================================
 NODE_CLASS_MAPPINGS = {
-    "常用颜色🔵孤海": 常用颜色孤海,
+    "常用颜色🔵孤海": common_color_lonely_sea,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "常用颜色🔵孤海": "常用颜色🔵孤海",
+    "常用颜色🔵孤海": "Common colors 🔵 Goohai",
 }

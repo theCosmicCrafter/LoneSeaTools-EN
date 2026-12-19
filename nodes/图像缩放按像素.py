@@ -3,248 +3,248 @@ import numpy as np
 import torch
 import comfy.utils
 
-class 孤海图像缩放按像素:
+class guhai_image_scale_px:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "缩放方法": (["按长边保持比例", "按短边保持比例", "自定义宽高"], {"default": "按长边保持比例"}),
-                "宽度": ("INT", {"default": 512, "min": 0, "max": 100000}),
-                "高度": ("INT", {"default": 512, "min": 0, "max": 100000}),
-                "将边缩放到": ("INT", {"default": 1024, "min": 1, "max": 100000}),
-                "缩放插值": (["双线性插值", "双三次插值", "区域", "邻近-精确", "Lanczos"], {"default": "Lanczos"}),
-                "缩放模式": (["拉伸", "裁剪", "填充"], {"default": "裁剪"}),
-                "执行条件": (["总是", "最长边大于时", "最小边小于时"], {"default": "总是"}),
-                "启用填充色": ("BOOLEAN", {"default": False}),
-                "填充颜色": ("GHCOLOR", {"default": "#364254"}),
-                "自适应旋转": ("BOOLEAN", {"default": False}),
-                "整除数": ("INT", {"default": 0, "min": 0, "max": 256}),
+                "image": ("IMAGE",),
+                "scale_method": (["keep_ratio_long", "maintain_proportion_by_short_side", "custom_w_h"], {"default": "keep_ratio_long"}),
+                "width": ("INT", {"default": 512, "min": 0, "max": 100000}),
+                "height": ("INT", {"default": 512, "min": 0, "max": 100000}),
+                "scale_edge_to": ("INT", {"default": 1024, "min": 1, "max": 100000}),
+                "interpolation": (["bilinear", "bicubic", "area", "nearest_exact", "Lanczos"], {"default": "Lanczos"}),
+                "scale_mode": (["stretch", "crop", "pad"], {"default": "crop"}),
+                "exec_condition": (["always", "when_long_gt", "when_short_lt"], {"default": "always"}),
+                "enable_fill": ("BOOLEAN", {"default": False}),
+                "fill_color": ("GHCOLOR", {"default": "#364254"}),
+                "auto_rotate": ("BOOLEAN", {"default": False}),
+                "divisor": ("INT", {"default": 0, "min": 0, "max": 256}),
             },
             "optional": {
-                "遮罩": ("MASK",),
+                "mask": ("MASK",),
             }
         }
 
     RETURN_TYPES = ("IMAGE", "INT", "INT", "MASK", "MASK", "BOOLEAN")
-    RETURN_NAMES = ("图像", "宽度", "高度", "遮罩", "扩展遮罩", "布尔")
-    FUNCTION = "执行缩放"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("image", "width", "height", "mask", "expanded_mask", "bool")
+    FUNCTION = "do_scale"
+    CATEGORY = "💧 Goohai Toolbox/Image"
 
-    def 执行缩放(self, 图像, 缩放方法, 宽度, 高度, 将边缩放到, 缩放插值, 缩放模式, 执行条件, 启用填充色, 填充颜色, 自适应旋转, 整除数, 遮罩=None):
-        if 图像 is None:
-            return (None, 0, 0, 遮罩, None, False)
+    def execute_scaling(self, image, scale_method, width, height, scale_edge_to, scale_interpolation, scale_mode, execution_condition, enable_fill_color, fill_color, adaptive_rotation, divisor, mask=None):
+        if image is None:
+            return (None, 0, 0, mask, None, False)
 
-        img = tensor2pil(图像)
-        原宽度, 原高度 = img.size
+        img = tensor2pil(image)
+        original_width, original_height = img.size
         
-        # 处理输入遮罩
-        if 遮罩 is not None:
-            mask_pil = tensor2mask(遮罩)
-            if mask_pil.size != (原宽度, 原高度):
-                mask_pil = mask_pil.resize((原宽度, 原高度), Image.NEAREST)
+        # Process input mask
+        if mask is not None:
+            mask_pil = tensor2mask(mask)
+            if mask_pil.size != (original_width, original_height):
+                mask_pil = mask_pil.resize((original_width, original_height), Image.NEAREST)
         else:
-            mask_pil = Image.new("L", (原宽度, 原高度), 0)
+            mask_pil = Image.new("L", (original_width, original_height), 0)
         
-        扩展遮罩 = Image.new("L", (原宽度, 原高度), 0)
-        布尔 = False
+        expand_mask = Image.new("L", (original_width, original_height), 0)
+        boolean = False
 
-        # 自适应旋转逻辑
-        if 自适应旋转 and 缩放方法 == "自定义宽高" and 宽度 != 0 and 高度 != 0:
-            输入宽高比 = 宽度 / 高度
-            原图宽高比 = 原宽度 / 原高度
+        # Adaptive rotation logic
+        if adaptive_rotation and scale_method == "custom_w_h" and width != 0 and height != 0:
+            input_aspect_ratio = width / height
+            original_aspect_ratio = original_width / original_height
             
-            if not (abs(输入宽高比 - 1) < 0.1 or abs(原图宽高比 - 1) < 0.1):
-                输入横版 = 输入宽高比 > 1.1
-                输入竖版 = 输入宽高比 < 0.9
-                原图横版 = 原图宽高比 > 1.1
-                原图竖版 = 原图宽高比 < 0.9
+            if not (abs(input_aspect_ratio - 1) < 0.1 or abs(original_aspect_ratio - 1) < 0.1):
+                input_landscape = input_aspect_ratio > 1.1
+                input_portrait = input_aspect_ratio < 0.9
+                original_landscape = original_aspect_ratio > 1.1
+                original_portrait = original_aspect_ratio < 0.9
                 
-                if (输入横版 and 原图竖版) or (输入竖版 and 原图横版):
+                if (input_landscape and original_portrait) or (input_portrait and original_landscape):
                     img = img.rotate(90, expand=True)
                     mask_pil = mask_pil.rotate(90, expand=True)
-                    扩展遮罩 = 扩展遮罩.rotate(90, expand=True)
-                    原宽度, 原高度 = 原高度, 原宽度
+                    expand_mask = expand_mask.rotate(90, expand=True)
+                    original_width, original_height = original_height, original_width
 
-        # 执行条件判断
-        最长边 = max(原宽度, 原高度)
-        最短边 = min(原宽度, 原高度)
-        需要缩放 = True
+        # Execute conditional judgment
+        longest_edge = max(original_width, original_height)
+        shortest_edge = min(original_width, original_height)
+        need_scale = True
         
-        if 执行条件 == "最长边大于时" and 最长边 <= 将边缩放到:
-            需要缩放 = False
-        elif 执行条件 == "最小边小于时" and 最短边 >= 将边缩放到:
-            需要缩放 = False
+        if execution_condition == "when_long_gt" and longest_edge <= scale_edge_to:
+            need_scale = False
+        elif execution_condition == "when_short_lt" and shortest_edge >= scale_edge_to:
+            need_scale = False
         
-        # 应用整除数要求（在缩放前处理）
-        def 应用整除(目标宽, 目标高):
-            if 整除数 > 1:
-                目标宽 = (目标宽 // 整除数) * 整除数
-                目标高 = (目标高 // 整除数) * 整除数
-                # 确保最小尺寸为整除数
-                目标宽 = max(整除数, 目标宽)
-                目标高 = max(整除数, 目标高)
-            return 目标宽, 目标高
+        # Apply divisibility requirement (processed before scaling)
+        def apply_division(target_width, target_height):
+            if divisor > 1:
+                target_width = (target_width // divisor) * divisor
+                target_height = (target_height // divisor) * divisor
+                # Ensure minimum size is a divisor
+                target_width = max(divisor, target_width)
+                target_height = max(divisor, target_height)
+            return target_width, target_height
         
-        if 需要缩放:
-            if 缩放方法 == "按长边保持比例":
-                比例 = 将边缩放到 / 最长边
-                新宽度 = round(原宽度 * 比例)
-                新高度 = round(原高度 * 比例)
-                # 应用整除数要求
-                新宽度, 新高度 = 应用整除(新宽度, 新高度)
-                img, mask_pil = self.调整尺寸(img, mask_pil, 新宽度, 新高度, 缩放插值)
-                扩展遮罩 = Image.new("L", (新宽度, 新高度), 0)
+        if need_scale:
+            if scale_method == "keep_ratio_long":
+                ratio = scale_edge_to / longest_edge
+                new_width = round(original_width * ratio)
+                new_height = round(original_height * ratio)
+                # Apply divisibility requirement
+                new_width, new_height = apply_division(new_width, new_height)
+                img, mask_pil = self.adjust_size(img, mask_pil, new_width, new_height, scale_interpolation)
+                expand_mask = Image.new("L", (new_width, new_height), 0)
                 
-            elif 缩放方法 == "按短边保持比例":
-                比例 = 将边缩放到 / 最短边
-                新宽度 = round(原宽度 * 比例)
-                新高度 = round(原高度 * 比例)
-                # 应用整除数要求
-                新宽度, 新高度 = 应用整除(新宽度, 新高度)
-                img, mask_pil = self.调整尺寸(img, mask_pil, 新宽度, 新高度, 缩放插值)
-                扩展遮罩 = Image.new("L", (新宽度, 新高度), 0)
+            elif scale_method == "maintain_proportion_by_short_side":
+                ratio = scale_edge_to / shortest_edge
+                new_width = round(original_width * ratio)
+                new_height = round(original_height * ratio)
+                # Apply divisibility requirement
+                new_width, new_height = apply_division(new_width, new_height)
+                img, mask_pil = self.adjust_size(img, mask_pil, new_width, new_height, scale_interpolation)
+                expand_mask = Image.new("L", (new_width, new_height), 0)
                 
-            else:  # 自定义宽高模式
-                # 特殊处理：当其中一个尺寸为0时，保持原始比例
-                if 宽度 == 0 and 高度 != 0:
-                    比例 = 高度 / 原高度
-                    新宽度 = round(原宽度 * 比例)
-                    新高度 = 高度
-                elif 高度 == 0 and 宽度 != 0:
-                    比例 = 宽度 / 原宽度
-                    新宽度 = 宽度
-                    新高度 = round(原高度 * 比例)
+            else:  # Custom width and height mode
+                # Special handling: when one dimension is 0, maintain the original aspect ratio
+                if width == 0 and height != 0:
+                    ratio = height / original_height
+                    new_width = round(original_width * ratio)
+                    new_height = height
+                elif height == 0 and width != 0:
+                    ratio = width / original_width
+                    new_width = width
+                    new_height = round(original_height * ratio)
                 else:
-                    新宽度, 新高度 = 宽度, 高度
+                    new_width, new_height = width, height
                 
-                # 应用整除数要求（在缩放操作前）
-                新宽度, 新高度 = 应用整除(新宽度, 新高度)
+                # Apply divisibility requirement (before scaling operation)
+                new_width, new_height = apply_division(new_width, new_height)
                 
-                if 缩放模式 == "拉伸":
-                    img, mask_pil = self.调整尺寸(img, mask_pil, 新宽度, 新高度, 缩放插值)
-                    布尔 = False
-                elif 缩放模式 == "裁剪":
-                    img, mask_pil, 扩展遮罩 = self.居中裁剪(img, mask_pil, 新宽度, 新高度, 缩放插值)
-                    布尔 = False
+                if scale_mode == "stretch":
+                    img, mask_pil = self.adjust_size(img, mask_pil, new_width, new_height, scale_interpolation)
+                    boolean = False
+                elif scale_mode == "crop":
+                    img, mask_pil, expand_mask = self.center_crop(img, mask_pil, new_width, new_height, scale_interpolation)
+                    boolean = False
                 else:
-                    img, mask_pil, 扩展遮罩, 布尔 = self.智能填充(img, mask_pil, 新宽度, 新高度, 缩放插值, 启用填充色, 填充颜色)
+                    img, mask_pil, expand_mask, boolean = self.smart_fill(img, mask_pil, new_width, new_height, scale_interpolation, enable_fill_color, fill_color)
         else:
-            # 不需要缩放时，直接应用整除数要求
-            新宽度, 新高度 = 原宽度, 原高度
-            if 整除数 > 1:
-                整除宽度 = (原宽度 // 整除数) * 整除数
-                整除高度 = (原高度 // 整除数) * 整除数
-                整除宽度 = max(整除数, 整除宽度)
-                整除高度 = max(整除数, 整除高度)
+            # When no scaling is needed, directly apply integer division requirements
+            new_width, new_height = original_width, original_height
+            if divisor > 1:
+                divided_width = (original_width // divisor) * divisor
+                divided_height = (original_height // divisor) * divisor
+                divided_width = max(divisor, divided_width)
+                divided_height = max(divisor, divided_height)
                 
-                if 整除宽度 < 原宽度 or 整除高度 < 原高度:
-                    # 居中裁剪到整除尺寸
-                    左边 = (原宽度 - 整除宽度) // 2
-                    顶边 = (原高度 - 整除高度) // 2
-                    右边 = 左边 + 整除宽度
-                    底边 = 顶边 + 整除高度
+                if divided_width < original_width or divided_height < original_height:
+                    # Center crop to divisible size
+                    left_edge = (original_width - divided_width) // 2
+                    top_edge = (original_height - divided_height) // 2
+                    right_side = left_edge + divided_width
+                    bottom_edge = top_edge + divided_height
                     
-                    img = img.crop((左边, 顶边, 右边, 底边))
-                    mask_pil = mask_pil.crop((左边, 顶边, 右边, 底边))
-                    扩展遮罩 = 扩展遮罩.crop((左边, 顶边, 右边, 底边))
-                    新宽度, 新高度 = 整除宽度, 整除高度
+                    img = img.crop((left_edge, top_edge, right_side, bottom_edge))
+                    mask_pil = mask_pil.crop((left_edge, top_edge, right_side, bottom_edge))
+                    expand_mask = expand_mask.crop((left_edge, top_edge, right_side, bottom_edge))
+                    new_width, new_height = divided_width, divided_height
 
         img_tensor = pil2tensor(img)
         mask_tensor = pil2mask(mask_pil)
-        扩展遮罩_tensor = pil2mask(扩展遮罩)
+        expand_mask_tensor = pil2mask(expand_mask)
 
-        return (img_tensor, 新宽度, 新高度, mask_tensor, 扩展遮罩_tensor, 布尔)
+        return (img_tensor, new_width, new_height, mask_tensor, expand_mask_tensor, boolean)
 
-    def 调整尺寸(self, img, mask, 宽度, 高度, 插值方法):
-        插值映射 = {
-            "双线性插值": Image.BILINEAR,
-            "双三次插值": Image.BICUBIC,
-            "邻近-精确": Image.NEAREST,
+    def adjust_size(self, img, mask, width, height, interpolation_method):
+        interpolation_map = {
+            "bilinear": Image.BILINEAR,
+            "bicubic": Image.BICUBIC,
+            "nearest_exact": Image.NEAREST,
             "Lanczos": Image.LANCZOS,
-            "区域": Image.BOX
+            "area": Image.BOX
         }
         return (
-            img.resize((宽度, 高度), 插值映射.get(插值方法, Image.LANCZOS)),
-            mask.resize((宽度, 高度), 插值映射.get(插值方法, Image.LANCZOS))
+            img.resize((width, height), interpolation_map.get(interpolation_method, Image.LANCZOS)),
+            mask.resize((width, height), interpolation_map.get(interpolation_method, Image.LANCZOS))
         )
 
-    def 居中裁剪(self, img, mask, 目标宽度, 目标高度, 插值方法):
-        # 计算需要缩放的尺寸以覆盖目标区域
-        宽比 = 目标宽度 / img.width
-        高比 = 目标高度 / img.height
-        比例 = max(宽比, 高比)
+    def center_crop(self, img, mask, target_width_cn, target_height_cn, interpolation_method):
+        # Calculate the size that needs to be scaled to cover the target area
+        aspect_ratio = target_width_cn / img.width
+        height_ratio = target_height_cn / img.height
+        ratio = max(aspect_ratio, height_ratio)
         
-        缩放宽度 = round(img.width * 比例)
-        缩放高度 = round(img.height * 比例)
+        scale_width_cn = round(img.width * ratio)
+        scale_height_cn = round(img.height * ratio)
         
-        img_scaled = img.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
-        mask_scaled = mask.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
+        img_scaled = img.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
+        mask_scaled = mask.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
         
-        # 居中裁剪
-        左边 = (缩放宽度 - 目标宽度) // 2
-        顶边 = (缩放高度 - 目标高度) // 2
+        # center_crop
+        left_edge = (scale_width_cn - target_width_cn) // 2
+        top_edge = (scale_height_cn - target_height_cn) // 2
         return (
-            img_scaled.crop((左边, 顶边, 左边 + 目标宽度, 顶边 + 目标高度)),
-            mask_scaled.crop((左边, 顶边, 左边 + 目标宽度, 顶边 + 目标高度)),
-            Image.new("L", (目标宽度, 目标高度), 0)
+            img_scaled.crop((left_edge, top_edge, left_edge + target_width_cn, top_edge + target_height_cn)),
+            mask_scaled.crop((left_edge, top_edge, left_edge + target_width_cn, top_edge + target_height_cn)),
+            Image.new("L", (target_width_cn, target_height_cn), 0)
         )
 
-    def 智能填充(self, img, mask, 目标宽度, 目标高度, 插值方法, 启用填充色, 颜色):
-        填充色 = 颜色 if 启用填充色 else "#808080"
+    def smart_fill(self, img, mask, target_width_cn, target_height_cn, interpolation_method, enable_fill_color, color):
+        fill_color = color if enable_fill_color else "#808080"
         
-        # 保持原始比例缩放
-        宽比 = 目标宽度 / img.width
-        高比 = 目标高度 / img.height
-        比例 = min(宽比, 高比)
+        # Scale maintaining original aspect ratio
+        aspect_ratio = target_width_cn / img.width
+        height_ratio = target_height_cn / img.height
+        ratio = min(aspect_ratio, height_ratio)
         
-        新宽度 = round(img.width * 比例)
-        新高度 = round(img.height * 比例)
+        new_width = round(img.width * ratio)
+        new_height = round(img.height * ratio)
         
-        img_scaled = img.resize((新宽度, 新高度), self.获取插值方法(插值方法))
-        mask_scaled = mask.resize((新宽度, 新高度), self.获取插值方法(插值方法))
+        img_scaled = img.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
+        mask_scaled = mask.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
         
-        # 创建新图像并居中放置缩放后的图像
-        new_img = Image.new("RGB", (目标宽度, 目标高度), color=填充色)
-        new_mask = Image.new("L", (目标宽度, 目标高度), color=0)
+        # Create new image and center placed scaled image
+        new_img = Image.new("RGB", (target_width_cn, target_height_cn), color=fill_color)
+        new_mask = Image.new("L", (target_width_cn, target_height_cn), color=0)
         
-        左边 = (目标宽度 - 新宽度) // 2
-        顶边 = (目标高度 - 新高度) // 2
+        left_edge = (target_width_cn - new_width) // 2
+        top_edge = (target_height_cn - new_height) // 2
         
-        new_img.paste(img_scaled, (左边, 顶边))
-        new_mask.paste(mask_scaled, (左边, 顶边))
+        new_img.paste(img_scaled, (left_edge, top_edge))
+        new_mask.paste(mask_scaled, (left_edge, top_edge))
         
-        # 创建扩展遮罩
-        扩展遮罩 = Image.new("L", (目标宽度, 目标高度), 0)
-        draw = ImageDraw.Draw(扩展遮罩)
+        # Create extended mask
+        expand_mask = Image.new("L", (target_width_cn, target_height_cn), 0)
+        draw = ImageDraw.Draw(expand_mask)
         
-        # 填充区域在顶部和底部
-        if 新高度 < 目标高度:
-            顶部填充高度 = (目标高度 - 新高度) // 2
-            底部填充高度 = 目标高度 - 新高度 - 顶部填充高度
-            draw.rectangle([0, 0, 目标宽度, 顶部填充高度], fill=255)
-            draw.rectangle([0, 目标高度 - 底部填充高度, 目标宽度, 目标高度], fill=255)
+        # Padding area on top and bottom
+        if new_height < target_height_cn:
+            top_pad_height = (target_height_cn - new_height) // 2
+            bottom_padding_height = target_height_cn - new_height - top_pad_height
+            draw.rectangle([0, 0, target_width_cn, top_pad_height], fill=255)
+            draw.rectangle([0, target_height_cn - bottom_padding_height, target_width_cn, target_height_cn], fill=255)
         
-        # 填充区域在左侧和右侧
-        if 新宽度 < 目标宽度:
-            左侧填充宽度 = (目标宽度 - 新宽度) // 2
-            右侧填充宽度 = 目标宽度 - 新宽度 - 左侧填充宽度
-            draw.rectangle([0, 0, 左侧填充宽度, 目标高度], fill=255)
-            draw.rectangle([目标宽度 - 右侧填充宽度, 0, 目标宽度, 目标高度], fill=255)
+        # Padding area on left and right
+        if new_width < target_width_cn:
+            left_padding_width = (target_width_cn - new_width) // 2
+            right_padding_width = target_width_cn - new_width - left_padding_width
+            draw.rectangle([0, 0, left_padding_width, target_height_cn], fill=255)
+            draw.rectangle([target_width_cn - right_padding_width, 0, target_width_cn, target_height_cn], fill=255)
         
-        填充区域 = (新宽度 < 目标宽度) or (新高度 < 目标高度)
+        fill_area = (new_width < target_width_cn) or (new_height < target_height_cn)
         
-        return new_img, new_mask, 扩展遮罩, 填充区域
+        return new_img, new_mask, expand_mask, fill_area
 
-    def 获取插值方法(self, 插值名称):
-        插值映射 = {
-            "双线性插值": Image.BILINEAR,
-            "双三次插值": Image.BICUBIC,
-            "邻近-精确": Image.NEAREST,
+    def get_interpolation_method(self, interpolation_name):
+        interpolation_map = {
+            "bilinear": Image.BILINEAR,
+            "bicubic": Image.BICUBIC,
+            "nearest_exact": Image.NEAREST,
             "Lanczos": Image.LANCZOS,
-            "区域": Image.BOX
+            "area": Image.BOX
         }
-        return 插值映射.get(插值名称, Image.LANCZOS)
+        return interpolation_map.get(interpolation_name, Image.LANCZOS)
 
 def tensor2pil(image):
     return Image.fromarray(np.clip(255. * image.cpu().numpy().squeeze(), 0, 255).astype(np.uint8))
@@ -258,5 +258,5 @@ def pil2tensor(image):
 def pil2mask(image):
     return torch.from_numpy(np.array(image.convert("L")).astype(np.float32) / 255.0).unsqueeze(0)
 
-NODE_CLASS_MAPPINGS = {"孤海图像缩放按像素": 孤海图像缩放按像素}
-NODE_DISPLAY_NAME_MAPPINGS = {"孤海图像缩放按像素": "孤海图像缩放按像素"}
+NODE_CLASS_MAPPINGS = {"孤海图像缩放按像素": guhai_image_scale_px}
+NODE_DISPLAY_NAME_MAPPINGS = {"孤海图像缩放按像素": "Goohai image scaling by pixels"}

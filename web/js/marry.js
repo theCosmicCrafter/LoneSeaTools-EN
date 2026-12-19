@@ -1,23 +1,23 @@
 import { app } from "../../../scripts/app.js";
 
 /* ═══════════════════════════════════════════════════
-   结婚登记照服装 孤海 — 画廊 Widget
+   Wedding registration photo clothing Goohai — Gallery Widget
    ═══════════════════════════════════════════════════ */
 
 app.registerExtension({
     name: "goohai.marriage.registration",
 
     async beforeRegisterNodeDef(nodeType, nodeData) {
-        if (nodeData.name !== "结婚登记照服装_孤海") return;
+        if (nodeData.name !== "marriage_registration_photo_attire_goohai") return;
 
         const prev = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             const r = prev?.apply(this, arguments);
             
-            // 立即锁定尺寸，防止闪烁
+            // Lock size immediately to prevent flickering
             this.setSize([660, 920]);
             this.resizable = false;
-            this.size = [660, 920]; // 双重锁定
+            this.size = [660, 920]; // Double locked
             
             if (!this._marryInitDone) {
                 this._marryInitDone = true;
@@ -31,7 +31,7 @@ app.registerExtension({
 /* ────────────────────────────────────────────────── */
 function _initGallery(node) {
 
-    /* 注入滚动条样式（只一次） */
+    /* Inject scrollbar styles (only once) */
     if (!document.getElementById("_marry_scroll_css")) {
         const st = document.createElement("style");
         st.id = "_marry_scroll_css";
@@ -44,11 +44,11 @@ function _initGallery(node) {
         document.head.appendChild(st);
     }
 
-    /* ── 状态 ── */
-    let images = [];       // 文件名列表
+    /* ── State ── */
+    let images = [];       // list of filenames
     let thumbs = [];       // [{w, im, c}, ...]
 
-    /* ── 找到 / 创建隐藏的 cloth_name widget ── */
+    /* ── Find / Create hidden cloth_name widget ── */
     let nameW = node.widgets.find(w => w.name === "cloth_name");
     if (!nameW) {
         nameW = node.addWidget("text", "cloth_name", "", () => {});
@@ -56,9 +56,9 @@ function _initGallery(node) {
     }
     nameW.computeSize = () => [0, 0];
 
-    const idxW = node.widgets.find(w => w.name === "服装序号");
+    const idxW = node.widgets.find(w => w.name === "clothing_index");
 
-    /* ════════════════ DOM 结构 ════════════════ */
+    /* ════════════════ DOM Structure ════════════════ */
 
     const root = _mk("div", {
         display: "flex",
@@ -75,7 +75,7 @@ function _initGallery(node) {
         height: "910px",
     });
 
-    /* —— 预览区（居中） —— */
+    /* —— Preview Area (Centered) —— */
     const pvRow = _mk("div", {
         flexShrink: "0",
         display: "flex",
@@ -89,7 +89,7 @@ function _initGallery(node) {
         borderRadius: "10px",
         overflow: "hidden",
         border: "2px solid #ffffff",
-        background: "#6c1e27", // 修改为 #6c1e27
+        background: "#6c1e27", // Change to #6c1e27
         flexShrink: "0",
         position: "relative",
     });
@@ -102,7 +102,7 @@ function _initGallery(node) {
     pvImg.draggable = false;
     pvBox.appendChild(pvImg);
 
-    // 添加“已选”标签
+    // Add “Selected” label
     const selectedLabel = _mk("div", {
         position: "absolute",
         top: "10px",
@@ -115,28 +115,28 @@ function _initGallery(node) {
         fontWeight: "bold",
         zIndex: "10",
     });
-    selectedLabel.textContent = "已选";
+    selectedLabel.textContent = "Selected";
     pvBox.appendChild(selectedLabel);
 
-    // 添加“无”文字显示
+    // Add “None” text display
     const noImageLabel = _mk("div", {
         position: "absolute",
         top: "50%",
         left: "50%",
         transform: "translate(-50%, -50%)",
-        color: "#ffffff", // 白色文字，在深色背景上更明显
+        color: "#ffffff", // White text, more visible on dark backgrounds
         fontSize: "24px",
         fontWeight: "bold",
         zIndex: "5",
-        display: "none", // 默认隐藏
+        display: "none", // hidden by default
     });
-    noImageLabel.textContent = "无";
+    noImageLabel.textContent = "none";
     pvBox.appendChild(noImageLabel);
 
     pvRow.appendChild(pvBox);
     root.appendChild(pvRow);
 
-    /* —— 画廊滚动区 —— */
+    /* —— Gallery Scroll Area —— */
     const scroll = _mk("div", {
         flex: "1",
         minHeight: "0",
@@ -172,12 +172,12 @@ function _initGallery(node) {
     }
     dw.serialize = false;
 
-    /* 固定高度计算 */
+    /* Fixed height calculation */
     dw.computeSize = function (nodeW) {
         return [660, 920];
     };
 
-    /* ════════════════ 辅助函数 ════════════════ */
+    /* ════════════════ Helper Functions ════════════════ */
 
     function _url(name) {
         return "/marriage_registration/image?name=" + encodeURIComponent(name);
@@ -189,7 +189,7 @@ function _initGallery(node) {
             pvImg.style.display = "block";
             noImageLabel.style.display = "none";
         } else {
-            // 序号为0或无效时，清空预览并显示“无”
+            // When index is 0 or invalid, clear preview and display “None”
             pvImg.src = "";
             pvImg.style.display = "none";
             noImageLabel.style.display = "block";
@@ -220,7 +220,7 @@ function _initGallery(node) {
         if (idxW) idxW.value = i + 1;
     }
 
-    /* ════════════════ 构建画廊 ════════════════ */
+    /* ════════════════ Build Gallery ════════════════ */
 
     function _buildGallery() {
         grid.innerHTML = "";
@@ -234,7 +234,7 @@ function _initGallery(node) {
                 padding: "40px 0",
                 fontSize: "14px",
             });
-            msg.textContent = "暂无服装图片，请将图片放入 marriage registration 文件夹";
+            msg.textContent = "No clothing images available, please put images in the marriage registration folder";
             grid.appendChild(msg);
             return;
         }
@@ -310,7 +310,7 @@ function _initGallery(node) {
         });
     }
 
-    /* ════════════════ 监听 服装序号 变化 ════════════════ */
+    /* ════════════════ Listen for clothing_index changes ════════════════ */
 
     if (idxW) {
         const origCb = idxW.callback;
@@ -319,10 +319,10 @@ function _initGallery(node) {
             if (!images.length) return;
             
             if (v === 0) {
-                // 序号为0时，清空选择并显示“无”
+                // When index is 0, clear selection and display “None”
                 _clearSelection();
             } else {
-                // 序号为正数时，正常处理
+                // When index is positive, process normally
                 const index = Math.max(0, Math.min(v - 1, images.length - 1));
                 _preview(index);
                 _highlight(index);
@@ -331,7 +331,7 @@ function _initGallery(node) {
         };
     }
 
-    /* ════════════════ 初始化 ════════════════ */
+    /* ════════════════ Initialization ════════════════ */
 
     fetch("/marriage_registration/list")
         .then(r => r.ok ? r.json() : Promise.reject("HTTP " + r.status))
@@ -340,14 +340,14 @@ function _initGallery(node) {
             _buildGallery();
             if (!images.length) return;
 
-            // 获取当前序号
+            // Get current index
             const currentIdx = idxW ? idxW.value : 0;
             
             if (currentIdx === 0) {
-                // 序号为0时，清空选择并显示“无”
+                // When index is 0, clear selection and display “None”
                 _clearSelection();
             } else {
-                // 序号为正数时，正常初始化
+                // When index is positive, initialize normally
                 const initialIndex = Math.max(0, Math.min(currentIdx - 1, images.length - 1));
                 _highlight(initialIndex);
                 _preview(initialIndex);
@@ -357,7 +357,7 @@ function _initGallery(node) {
         .catch(e => console.error("[MarriageGallery]", e));
 }
 
-/* ── DOM 快捷创建 ── */
+/* ── DOM Quick Creation ── */
 function _mk(tag, css) {
     const e = document.createElement(tag);
     if (css) Object.assign(e.style, css);

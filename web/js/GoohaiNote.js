@@ -244,7 +244,7 @@ class TextEditorBaseNode extends LGraphNode {
     static setUp() {
         if (!this.registered) {
             LiteGraph.registerNodeType(this.type, this);
-            this.category = "💧孤海工具箱/注释";
+            this.category = "💧GuHai Toolbox/Annotation";
             this.registered = true;
         }
     }
@@ -261,7 +261,7 @@ class TextEditorNode extends TextEditorBaseNode {
         this.flags = this.flags || {};
         this.flags.allow_interaction = !this.flags.pinned;
         this.properties = {
-            text: "双击编辑文本，右键滑动调整大小...",
+            text: "Double-click to edit text, right-click and slide to resize...",
             fontSize: 38,
             fontColor: "#C8C8C8",
             textColorRanges: [{ start: 7, end: 11, color: "#ABAC53" }],
@@ -483,7 +483,7 @@ class TextEditorNode extends TextEditorBaseNode {
         const alignRow = document.createElement("div");
         Object.assign(alignRow.style, { display: "flex", alignItems: "center", gap: "8px" });
         const alignLabel = document.createElement("span");
-        alignLabel.textContent = "对齐:";
+        alignLabel.textContent = "Align:";
         alignLabel.style.minWidth = "32px";
         alignLabel.style.fontSize = "13px";
         alignRow.appendChild(alignLabel);
@@ -535,7 +535,7 @@ class TextEditorNode extends TextEditorBaseNode {
         strokeCtrl.appendChild(this.strokeCheckbox);
 
         const strokeLabel = document.createElement("span");
-        strokeLabel.textContent = "：描边";
+        strokeLabel.textContent = ": Stroke";
         Object.assign(strokeLabel.style, { fontSize: "13px", userSelect: "none", cursor: "pointer" });
         strokeLabel.addEventListener("click", () => {
             this.strokeCheckbox.checked = !this.strokeCheckbox.checked;
@@ -551,7 +551,7 @@ class TextEditorNode extends TextEditorBaseNode {
         Object.assign(textRow.style, { display: "flex", alignItems: "center", gap: "8px" });
 
         const txtLbl = document.createElement("span");
-        txtLbl.textContent = "文本:";
+        txtLbl.textContent = "text_content:";
         txtLbl.style.minWidth = "32px";
         txtLbl.style.fontSize = "13px";
         textRow.appendChild(txtLbl);
@@ -584,7 +584,7 @@ class TextEditorNode extends TextEditorBaseNode {
         textRow.appendChild(textSpacer);
 
         const sizeLbl = document.createElement("span");
-        sizeLbl.textContent = "大小:";
+        sizeLbl.textContent = "Size:";
         sizeLbl.style.fontSize = "13px";
         textRow.appendChild(sizeLbl);
 
@@ -615,7 +615,7 @@ class TextEditorNode extends TextEditorBaseNode {
         Object.assign(bgRow.style, { display: "flex", alignItems: "center", gap: "8px" });
 
         const bgLbl = document.createElement("span");
-        bgLbl.textContent = "背景:";
+        bgLbl.textContent = "background:";
         bgLbl.style.minWidth = "32px";
         bgLbl.style.fontSize = "13px";
         bgRow.appendChild(bgLbl);
@@ -636,7 +636,7 @@ class TextEditorNode extends TextEditorBaseNode {
         bgRow.appendChild(bgSpacer);
 
         const alphaLbl = document.createElement("span");
-        alphaLbl.textContent = "透明:";
+        alphaLbl.textContent = "Transparency:";
         Object.assign(alphaLbl.style, { fontSize: "13px", whiteSpace: "nowrap", flexShrink: "0" });
         bgRow.appendChild(alphaLbl);
 
@@ -664,7 +664,7 @@ class TextEditorNode extends TextEditorBaseNode {
         const radiusRow = document.createElement("div");
         Object.assign(radiusRow.style, { display: "flex", alignItems: "center", gap: "8px" });
         const radiusLbl = document.createElement("span");
-        radiusLbl.textContent = "圆角:";
+        radiusLbl.textContent = "Rounded corners:";
         radiusLbl.style.minWidth = "32px";
         radiusLbl.style.fontSize = "13px";
         radiusRow.appendChild(radiusLbl);
@@ -691,7 +691,7 @@ class TextEditorNode extends TextEditorBaseNode {
         const lhRow = document.createElement("div");
         Object.assign(lhRow.style, { display: "flex", alignItems: "center", gap: "8px" });
         const lhLbl = document.createElement("span");
-        lhLbl.textContent = "行距:";
+        lhLbl.textContent = "Line spacing:";
         lhLbl.style.minWidth = "32px";
         lhLbl.style.fontSize = "13px";
         lhRow.appendChild(lhLbl);
@@ -1083,7 +1083,7 @@ class TextEditorNode extends TextEditorBaseNode {
             }
             window.open(url, "_blank");
         } catch (err) {
-            console.error("打开链接失败:", err);
+            console.error("Failed to open link:", err);
         }
     }
 
@@ -1101,11 +1101,11 @@ class TextEditorNode extends TextEditorBaseNode {
 
     getExtraMenuOptions(node, options) {
         options.unshift({
-            content: "编辑文本",
+            content: "Edit text",
             callback: () => this.createTextEditor()
         });
         options.push({
-            content: "固定节点",
+            content: "Fixed node",
             callback: () => {
                 this.flags.pinned = !this.flags.pinned;
                 this.flags.allow_interaction = !this.flags.pinned;
@@ -1123,21 +1123,21 @@ class TextEditorNode extends TextEditorBaseNode {
     }
 }
 
-TextEditorNode.type = "孤海注释";
-TextEditorNode.title = "孤海注释";
+TextEditorNode.type = "Goohai Annotation";
+TextEditorNode.title = "Goohai Annotation";
 TextEditorNode.title_mode = LiteGraph.NO_TITLE;
 TextEditorNode.collapsable = false;
 
-TextEditorNode["@text"] = { type: "string", title: "文本内容", default: "双击编辑文本，右键滑动调整大小...", multiline: true };
-TextEditorNode["@fontSize"] = { type: "number", title: "字体大小", default: 38, min: 8, max: 200, step: 1, round: 1 };
-TextEditorNode["@fontColor"] = { type: "color", title: "字体颜色", default: "#C8C8C8" };
-TextEditorNode["@backgroundColor"] = { type: "color", title: "背景颜色", default: "#3A4045" };
-TextEditorNode["@backgroundAlpha"] = { type: "number", title: "背景透明度", default: 0.25, min: 0, max: 1, step: 0.05 };
-TextEditorNode["@borderRadius"] = { type: "number", title: "圆角", default: 20, min: 0, max: 300, step: 1 };
-TextEditorNode["@padding"] = { type: "number", title: "内边距", default: 12, min: 0, max: 50, step: 1 };
-TextEditorNode["@lineHeight"] = { type: "number", title: "行距", default: 1.4, min: 0.8, max: 3, step: 0.1 };
-TextEditorNode["@textAlign"] = { type: "combo", title: "对齐方式", values: ["left", "center", "right"], default: "center" };
-TextEditorNode["@stroke"] = { type: "boolean", title: "描边", default: false };
+TextEditorNode["@text"] = { type: "string", title: "Text Content", default: "Double-click to edit text, right-click and slide to adjust size...", multiline: true };
+TextEditorNode["@fontSize"] = { type: "number", title: "font_size", default: 38, min: 8, max: 200, step: 1, round: 1 };
+TextEditorNode["@fontColor"] = { type: "color", title: "font_color", default: "#C8C8C8" };
+TextEditorNode["@backgroundColor"] = { type: "color", title: "background_color", default: "#3A4045" };
+TextEditorNode["@backgroundAlpha"] = { type: "number", title: "Background transparency", default: 0.25, min: 0, max: 1, step: 0.05 };
+TextEditorNode["@borderRadius"] = { type: "number", title: "Rounded corners", default: 20, min: 0, max: 300, step: 1 };
+TextEditorNode["@padding"] = { type: "number", title: "Padding", default: 12, min: 0, max: 50, step: 1 };
+TextEditorNode["@lineHeight"] = { type: "number", title: "Line Spacing", default: 1.4, min: 0.8, max: 3, step: 0.1 };
+TextEditorNode["@textAlign"] = { type: "combo", title: "alignment_mode", values: ["left", "center", "right"], default: "center" };
+TextEditorNode["@stroke"] = { type: "boolean", title: "Stroke", default: false };
 
 const _origDrawNode = LGraphCanvas.prototype.drawNode;
 LGraphCanvas.prototype.drawNode = function (node, ctx) {
@@ -1206,8 +1206,8 @@ document.addEventListener("mouseup", function () {
     mouseState.processingMouseDown = false;
 }, true);
 
-// 非编辑状态下，按住右键左右滑动可快速等比缩放文字与背景框。
-// 右下角仍交给 LiteGraph 原生 resize 逻辑，只调整背景框尺寸。
+// In non-edit mode, holding right-click and sliding left/right allows quick proportional scaling of text and background box.
+// The bottom-right corner still relies on LiteGraph's native resize logic, only adjusting the background box size.
 let fontResizeState = null;
 let suppressNoteContextMenuUntil = 0;
 
@@ -1338,7 +1338,7 @@ document.addEventListener("contextmenu", function (e) {
     fontResizeState = null;
 }, true);
 
-// Nodes 2.0 HTML VUE覆盖层双击穿透
+// Nodes 2.0 HTML VUE overlay double-click penetration
 document.addEventListener("dblclick", function (e) {
     const nodeBody = e.target.closest?.('[data-testid^="node-body-"]');
     if (!nodeBody) return;
@@ -1377,7 +1377,7 @@ document.head.appendChild(_dblclickFixStyle);
 // ============================================
 
 app.registerExtension({
-    name: "孤海注释",
+    name: "Goohai Annotation",
     registerCustomNodes() {
         TextEditorNode.setUp();
     }

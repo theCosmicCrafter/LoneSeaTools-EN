@@ -4,32 +4,32 @@ import comfy
 
 class GH_EffectSwitcher:
     """
-    孤海-效果切换节点 - 14-15位随机种版 (带缓存优化)
-    新增"固定此效果"功能，可复用上一次的输出值
+    Goohai-Effect Switch Node - 14-15 digit random seed version (with cache optimization)
+    Added "fix_this_effect" function, which can reuse the output value of the previous time
     """
     def __init__(self):
         self.last_output = None
         self.last_choice = None
-        self.last_effect = None  # 跟踪上次使用的效果类型
-        self.last_used_cache = False  # 跟踪上次是否使用了缓存
+        self.last_effect = None  # Track the type of effect used last time
+        self.last_used_cache = False  # Track whether cache was used last time
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "效果选择": (["相似度较高", "面部微美颜", "随机效果"], 
-                          {"default": "相似度较高"}),
-                "固定此效果": ("BOOLEAN", {"default": False}),  # 新增布尔开关
+                "effect_selection": (["high_similarity", "face_micro_beauty", "random_effect"], 
+                          {"default": "high_similarity"}),
+                "fix_this_effect": ("BOOLEAN", {"default": False}),  # New boolean switch
             }
         }
 
     RETURN_TYPES = ("INT",)
-    RETURN_NAMES = ("整数",)
+    RETURN_NAMES = ("int",)
     FUNCTION = "switch_effect"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧 Goohai Toolbox/Logic"
 
     def generate_14_15_seed(self):
-        """生成14-15位的随机种子"""
+        """Generate Random Seed of 14-15 Digits"""
         if random.random() < 0.5:
             min_val = 10**13
             max_val = 10**14 - 1
@@ -39,71 +39,71 @@ class GH_EffectSwitcher:
         
         return random.randint(min_val, max_val)
 
-    def switch_effect(self, 效果选择, 固定此效果):
-        # 如果启用"固定此效果"且有缓存值，直接返回缓存值
-        if 固定此效果 and self.last_output is not None:
+    def switch_effect(self, effect_selection, fixed_effect):
+        # If "fix_this_effect" is enabled and there is a cached value, return the cached value directly
+        if fixed_effect and self.last_output is not None:
             self.last_used_cache = True
             return (self.last_output,)
             
         self.last_used_cache = False
         
-        # 处理三种效果模式
-        if 效果选择 == "相似度较高":
+        # Process three effect modes
+        if effect_selection == "high_similarity":
             output_value = 970755074317040
-        elif 效果选择 == "面部微美颜":
+        elif effect_selection == "face_micro_beauty":
             output_value = 1077796217562309
-        else:  # 随机效果
+        else:  # Random effect
             output_value = self.generate_14_15_seed()
         
-        # 更新缓存
+        # Update cache
         self.last_output = output_value
-        self.last_choice = 效果选择
-        self.last_effect = 效果选择
+        self.last_choice = effect_selection
+        self.last_effect = effect_selection
         
         return (output_value,)
 
-    def IS_CHANGED(self, 效果选择, 固定此效果, **kwargs):
-        """实现缓存机制的核心方法"""
-        # 如果启用"固定此效果"且有缓存值，视为无变化
-        if 固定此效果 and self.last_output is not None:
+    def IS_CHANGED(self, effect_selection, fixed_effect, **kwargs):
+        """Core method for implementing caching mechanism"""
+        # If "fix_this_effect" is enabled and there is a cached value, treat as no change
+        if fixed_effect and self.last_output is not None:
             return getattr(self, "_unchanged_token", None) or "unchanged"
             
-        # 随机效果总是需要重新执行
-        if 效果选择 == "随机效果":
+        # Random effects always require re-execution
+        if effect_selection == "random_effect":
             return float(time.time())
         
-        # 固定效果：当与上次选择不同时才需要执行
-        if 效果选择 != self.last_effect:
-            return 效果选择
+        # Fixed effect: only needs execution when different from last selection
+        if effect_selection != self.last_effect:
+            return effect_selection
         
-        # 返回特殊标记表示使用缓存
+        # Return special marker indicating use of cache
         return getattr(self, "_unchanged_token", None) or "unchanged"
 
     def display(self):
-        """在节点界面显示效果值和输出值"""
+        """Display effect value and output value in node interface"""
         if self.last_choice is None or self.last_output is None:
-            return "未执行"
+            return "Not executed"
             
         num_str = str(self.last_output)
         digits = len(num_str)
-        digit_info = f"{digits}位"
+        digit_info = f"{digits} digits"
         
-        # 使用成员变量而非参数
-        if self.last_choice == "相似度较高":
-            type_info = "(固定值)"
-        elif self.last_choice == "面部微美颜":
-            type_info = "(固定值)"
+        # Use member variables instead of parameters
+        if self.last_choice == "high_similarity":
+            type_info = "(Fixed Value)"
+        elif self.last_choice == "face_micro_beauty":
+            type_info = "(Fixed Value)"
         else:
-            type_info = "(随机值)"
+            type_info = "(Random Value)"
         
-        # 增加缓存使用标记
-        cache_info = " [使用缓存]" if self.last_used_cache else ""
+        # Add cache usage flag
+        cache_info = "[Use Cache]" if self.last_used_cache else ""
         
         return {
-            "效果选择": self.last_choice,
-            "整数值": f"{self.last_output} {digit_info} {type_info}{cache_info}"
+            "effect_selection": self.last_choice,
+            "integer_value": f"{self.last_output} {digit_info} {type_info}{cache_info}"
         }
 
-# 节点注册
+# Node registration
 NODE_CLASS_MAPPINGS = {"GH_EffectSwitcher": GH_EffectSwitcher}
-NODE_DISPLAY_NAME_MAPPINGS = {"GH_EffectSwitcher": "孤海-效果切换"}
+NODE_DISPLAY_NAME_MAPPINGS = {"GH_EffectSwitcher": "Goohai - Effect Switching"}

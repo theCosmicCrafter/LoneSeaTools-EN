@@ -2,8 +2,8 @@ import { app } from "../../../scripts/app.js";
 import { installNativeNodePointerBridge } from "./goohai_dom_native_interaction.js";
 
 // ═══════════════════════════════════════════════
-//  孤海万能滑条 · Goohai Universal Slider
-//  DOM 组件版：Legacy 与 Nodes 2.0 共用同一套控件
+//  Goohai Universal Slider · Goohai Universal Slider
+//  DOM Component Version: Legacy and Nodes 2.0 share the same controls
 // ═══════════════════════════════════════════════
 
 
@@ -50,7 +50,7 @@ import { installNativeNodePointerBridge } from "./goohai_dom_native_interaction.
     document.head.appendChild(s);
 })();
 
-// ── 工具函数 ──────────────────────────────────
+// ── Utility Functions ──────────────────────────────────
 const pct   = (v, mn, mx) => { const r = mx - mn; return r > 0 ? ((v - mn) / r) * 100 : 0; };
 const clamp = (v, mn, mx) => Math.max(mn, Math.min(mx, v));
 const snap  = (v, mn, step) => step > 0 ? Math.round((v - mn) / step) * step + mn : v;
@@ -62,7 +62,7 @@ function castVal(v, isInt) {
     return parseFloat(v.toFixed(2));
 }
 
-// ── 统一的值计算函数，先 snap 再按类型取整 ──
+// ── Unified value calculation function, snap first then round by type ──
 function calcValue(v, mn, mx, step, isInt) {
     v = snap(v, mn, step);
     v = clamp(v, mn, mx);
@@ -143,7 +143,7 @@ function showSettings(node) {
 
     const title = document.createElement("div");
     title.className = "ghs-ptitle";
-    title.textContent = "🎮  孤海滑条 设置";
+    title.textContent = "🎮 GuHai Slider Settings";
     pl.appendChild(title);
 
     function addRow(labelText, el) {
@@ -168,13 +168,13 @@ function showSettings(node) {
     clrI.className = "ghs-clr";
     clrI.type = "color";
     clrI.value = p.sliderColor;
-    addRow("滑条颜色", clrI);
+    addRow("Slider Color", clrI);
 
     const radioWrap = document.createElement("div");
     radioWrap.className = "ghs-radio-wrap";
     const types = [
-        { v: "float", t: "浮点 (Float)" },
-        { v: "int",   t: "整数 (Integer)" },
+        { v: "float", t: "Float (Float)" },
+        { v: "int",   t: "Integer (Integer)" },
     ];
     let selectedType = p.sliderType;
     types.forEach((opt) => {
@@ -189,32 +189,32 @@ function showSettings(node) {
         label.append(radio, document.createTextNode(opt.t));
         radioWrap.appendChild(label);
     });
-    addRow("类型", radioWrap);
+    addRow("Type", radioWrap);
 
     const minI = mkInp("number", p.sliderMin, { step: "any" });
-    addRow("最小值", minI);
+    addRow("Minimum value", minI);
     const maxI = mkInp("number", p.sliderMax, { step: "any" });
-    addRow("最大值", maxI);
+    addRow("Maximum value", maxI);
     const stepI = mkInp("number", p.sliderStep, { step: "any", min: "0.0001" });
-    addRow("步长", stepI);
+    addRow("Step size", stepI);
     const lblI = mkInp("text", p.sliderLabel);
-    addRow("显示名称", lblI);
+    addRow("Display name", lblI);
 
     const btns = document.createElement("div");
     btns.className = "ghs-btns";
     const bCancel = document.createElement("button");
     bCancel.className = "ghs-btn ghs-bx";
-    bCancel.textContent = "取消";
+    bCancel.textContent = "Cancel";
     bCancel.onclick = () => ov.remove();
     const bOk = document.createElement("button");
     bOk.className = "ghs-btn ghs-bok";
-    bOk.textContent = "确定";
+    bOk.textContent = "Confirm";
     bOk.onclick = () => {
         let type  = selectedType;
         let mn    = parseFloat(minI.value);
         let mx    = parseFloat(maxI.value);
         let step  = parseFloat(stepI.value);
-        let label = (lblI.value || "").trim() || "值";
+        let label = (lblI.value || "").trim() || "value";
         let color = clrI.value;
 
         if (isNaN(mn)) mn = 0;
@@ -260,7 +260,7 @@ function showSettings(node) {
     ov.focus();
 }
 
-// ── Legacy / Nodes 2.0 共用 DOM 组件 ─────────
+// ── Legacy / Nodes 2.0 Shared DOM Components ─────────
 function setupSliderDom(node) {
     if (typeof node.addDOMWidget !== "function") return null;
 
@@ -420,7 +420,7 @@ function setupSliderDom(node) {
 function setupSlider(node) {
     const D = {
         sliderType: "float", sliderMin: 0, sliderMax: 1,
-        sliderStep: 0.01, sliderLabel: "值", sliderColor: "#e8c547",
+        sliderStep: 0.01, sliderLabel: "value", sliderColor: "#e8c547",
     };
     if (!node.properties) node.properties = {};
     for (const [k, v] of Object.entries(D)) {
@@ -429,14 +429,14 @@ function setupSlider(node) {
     const p     = node.properties;
     const isInt = p.sliderType === "int";
 
-    /* 隐藏 PY 自带滑条 */
-    const dw = node.widgets ? node.widgets.find((w) => w.name === "值") : null;
+    /* Hide native PY slider */
+    const dw = node.widgets ? node.widgets.find((w) => w.name === "value") : null;
     if (dw) {
         dw.hidden = true;
         dw.computeSize = () => [0, 0];
     }
 
-    /* output_type 隐藏 widget */
+    /* output_type hidden widget */
     let outputTypeWidget = node.widgets
         ? node.widgets.find((w) => w.name === "output_type")
         : null;
@@ -453,11 +453,11 @@ function setupSlider(node) {
         outputTypeWidget.mouse       = function () {};
     }
 
-    /* 节点外观 */
+    /* Node Appearance */
     node.color   = "#2D384D";
     node.bgcolor = "#2D384D";
 
-    /* 覆盖标题渲染 */
+    /* Override title rendering */
     const origFG = node.onDrawForeground;
     node.onDrawForeground = function (ctx) {
         const th = (typeof LiteGraph !== "undefined" && LiteGraph.NODE_TITLE_HEIGHT) || 30;
@@ -503,26 +503,26 @@ function setupSlider(node) {
 
     node._gs.domWidget = setupSliderDom(node);
 
-    /* 监听外部值变化 */
+    /* Listen for external value changes */
     const origCB = node.onWidgetChanged;
     node.onWidgetChanged = function (name, value, oldValue, widget) {
         if (origCB) origCB.call(this, name, value, oldValue, widget);
-        if (name === "值") updateVis(this);
+        if (name === "value") updateVis(this);
     };
 
-    /* 节点宽度 */
+    /* Node Width */
     node.size[0] = GOOHAI_NODE_WIDTH;
     node.size[1] = GOOHAI_NODE_HEIGHT;
 }
 
-// ── 注册扩展 ────────────────────────────────
+// ── Register Extensions ────────────────────────────────
 app.registerExtension({
     name: "goohai.universal.slider",
 
     async beforeRegisterNodeDef(nodeType, nodeData) {
         if (nodeData.name !== "GoohaiUniversalSlider") return;
 
-        /* ── 圆角标题补丁 ── */
+        /* ── Rounded Title Patch ── */
         if (
             typeof LGraphCanvas !== "undefined" &&
             LGraphCanvas.prototype.drawNode &&
@@ -551,7 +551,7 @@ app.registerExtension({
             return r;
         };
 
-        /* ── configure（加载已保存的节点时恢复状态） ── */
+        /* ── configure (restore state when loading saved node) ── */
         const onConfigure = nodeType.prototype.configure;
         nodeType.prototype.configure = function (info) {
             if (onConfigure) onConfigure.apply(this, arguments);
@@ -571,7 +571,7 @@ app.registerExtension({
             this._gs.syncDom?.();
         };
 
-        /* ── 右键上下文菜单 ── */
+        /* ── Right-click Context Menu ── */
         const origExtra = nodeType.prototype.getExtraMenuOptions;
         nodeType.prototype.getExtraMenuOptions = function (canvas, options) {
             let r;
@@ -584,7 +584,7 @@ app.registerExtension({
             }
             if (Array.isArray(options)) {
                 options.splice(0, 0, null, {
-                    content: "🎮  孤海滑条 设置",
+                    content: "🎮  Goohai Slider Settings",
                     callback: () => showSettings(this),
                 });
             }

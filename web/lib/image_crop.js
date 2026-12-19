@@ -1,4 +1,4 @@
-const ratios = ["自由", "1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9", "1:2", "2:1"];
+const ratios = ["Free", "1:1", "2:3", "3:2", "3:4", "4:3", "9:16", "16:9", "21:9", "1:2", "2:1"];
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 let cancelActiveCrop = null;
 let activeCropKey = null;
@@ -49,7 +49,7 @@ export function resizeRect(rect, handle, point, ratio, width, height, symmetric 
 }
 
 export function attachCrop({ root, box, widget, ownsEvent, zoomCanvas, getIdentity, getPreview, replacePreview, setDimensions, layout, changed, manualSelection, showError }) {
-  let original = null, editing = false, rect = null, ratioName = "自由", drag = null, revision = 0;
+  let original = null, editing = false, rect = null, ratioName = "Free", drag = null, revision = 0;
   let spaceDown = false;
   let cursorElement = null;
   let sourceIdentity = null;
@@ -61,7 +61,7 @@ export function attachCrop({ root, box, widget, ownsEvent, zoomCanvas, getIdenti
   const clearButton = document.createElement("button");
   clearButton.type = "button";
   clearButton.className = "guhai-image-crop-clear";
-  clearButton.textContent = "清除";
+  clearButton.textContent = "Clear";
   panel.append(clearButton);
   for (const name of ratios) {
     const button = document.createElement("button");
@@ -87,7 +87,7 @@ export function attachCrop({ root, box, widget, ownsEvent, zoomCanvas, getIdenti
   }
   overlay.append(selection);
   box.append(panel, overlay);
-  const ratio = () => ratioName === "自由" ? 0 : ratioName.split(":").reduce((a, b) => Number(a) / Number(b));
+  const ratio = () => ratioName === "Free" ? 0 : ratioName.split(":").reduce((a, b) => Number(a) / Number(b));
   const identityMatches = value => {
     const identity = getIdentity();
     return value?.type === identity.type && value?.image === identity.image;
@@ -177,7 +177,7 @@ export function attachCrop({ root, box, widget, ownsEvent, zoomCanvas, getIdenti
     activeCropKey = keyDown;
     revision++;
     const value = saved();
-    ratioName = value && ratios.includes(value.ratio) ? value.ratio : "自由";
+    ratioName = value && ratios.includes(value.ratio) ? value.ratio : "Free";
     rect = value ? { x: value.rect[0] * original.naturalWidth, y: value.rect[1] * original.naturalHeight,
       w: value.rect[2] * original.naturalWidth, h: value.rect[3] * original.naturalHeight }
       : { x: original.naturalWidth / 6, y: 0, w: original.naturalWidth * 2 / 3, h: original.naturalHeight * 2 / 3 };
@@ -207,7 +207,7 @@ export function attachCrop({ root, box, widget, ownsEvent, zoomCanvas, getIdenti
   }
   function cancel() { leave(false); }
   function clear() {
-    revision++; editing = false; drag = null; rect = null; ratioName = "自由";
+    revision++; editing = false; drag = null; rect = null; ratioName = "Free";
     resetCursor();
     if (cancelActiveCrop === cancel) cancelActiveCrop = null;
     if (activeCropKey === keyDown) activeCropKey = null;

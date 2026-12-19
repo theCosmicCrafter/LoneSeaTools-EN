@@ -6,481 +6,481 @@ import nodes
 import cv2
 from collections import Counter
 
-class 孤海_遮罩裁剪V2:
+class guhai_mask_crop_v2:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "遮罩": ("MASK",),
-                "遮罩填充": ("BOOLEAN", {"default": False}),
-                "扩展系数上": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
-                "扩展系数下": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
-                "扩展系数左": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
-                "扩展系数右": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
-                "输出尺寸": (["原像素", "原像素1：1", "自定义宽高"], {"default": "原像素"}),
-                "自定义宽": ("INT", {"default": 1024, "min": 0, "max": 8192}),
-                "自定义高": ("INT", {"default": 1024, "min": 0, "max": 8192}),
-                "倍数取整": ("INT", {"default": 8, "min": 0, "max": 256}),
+                "image": ("IMAGE",),
+                "mask": ("MASK",),
+                "mask_fill": ("BOOLEAN", {"default": False}),
+                "expand_coefficient_up": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
+                "expand_coefficient_down": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
+                "expand_coefficient_left": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
+                "expand_coefficient_right": ("FLOAT", {"default": 1.4, "min": 1.0, "max": 3.0, "step": 0.1}),
+                "output_size": (["orig_px", "original_pixel_1_1", "custom_w_h"], {"default": "orig_px"}),
+                "custom_width": ("INT", {"default": 1024, "min": 0, "max": 8192}),
+                "custom_height": ("INT", {"default": 1024, "min": 0, "max": 8192}),
+                "round_up_by_multiple": ("INT", {"default": 8, "min": 0, "max": 256}),
             }
         }
 
     RETURN_TYPES = ("SEAM", "IMAGE", "MASK")
-    RETURN_NAMES = ("接缝", "裁剪图像", "裁剪遮罩")
-    FUNCTION = "裁剪图像"
-    CATEGORY = "💧孤海工具箱/遮罩"
+    RETURN_NAMES = ("seam", "crop_image", "crop_mask")
+    FUNCTION = "crop_image"
+    CATEGORY = "💧 Goohai Toolbox/Mask"
 
-    def 填充遮罩孔洞(self, 遮罩_np):
-        """填充遮罩内部的孔洞"""
+    def fill_mask_holes(self, mask_np):
+        """Fill holes inside mask"""
         from scipy import ndimage
 
-        # 二值化遮罩
-        二值遮罩 = 遮罩_np > 0.1
+        # Binarized mask
+        binary_mask = mask_np > 0.1
 
-        # 使用形态学操作填充孔洞
-        填充遮罩 = ndimage.binary_fill_holes(二值遮罩)
+        # Use morphological operations to fill holes
+        fill_mask = ndimage.binary_fill_holes(binary_mask)
 
-        # 转换回原始范围
-        填充遮罩 = 填充遮罩.astype(np.float32)
+        # Convert back to original range
+        fill_mask = fill_mask.astype(np.float32)
 
-        return 填充遮罩
+        return fill_mask
 
-    def 计算倍数取整(self, 值, 倍数):
-        """向下取整，用于自定义宽高模式"""
-        if 倍数 <= 1:
-            return 值
-        return math.floor(值 / 倍数) * 倍数
+    def calculate_multiple_rounding(self, value, multiplier):
+        """Floor, used for custom width/height mode"""
+        if multiplier <= 1:
+            return value
+        return math.floor(value / multiplier) * multiplier
 
-    def 计算倍数取整_向上(self, 值, 倍数):
-        """向上取整，确保输出尺寸不小于实际所需尺寸，多余部分由边缘颜色填充"""
-        if 倍数 <= 1:
-            return 值
-        return math.ceil(值 / 倍数) * 倍数
+    def calculate_multiple_rounding_up(self, value, multiplier):
+        """Ceiling to ensure output size is not smaller than actual required size; excess filled with edge color."""
+        if multiplier <= 1:
+            return value
+        return math.ceil(value / multiplier) * multiplier
 
-    def 获取颜色众数(self, 图像, 区域, 方向, 采样宽度=10):
-        """获取指定区域边缘颜色的众数（出现频率最高的颜色）"""
-        if 图像.mode != "RGB":
-            图像 = 图像.convert("RGB")
+    def get_color_mode(self, image, region, direction, sample_width=10):
+        """Get mode color of specified region edges"""
+        if image.mode != "RGB":
+            image = image.convert("RGB")
 
-        宽, 高 = 图像.size
-        左, 上, 右, 下 = 区域
+        width, height_cm = image.size
+        left, top, right, bottom = region
 
-        # 定义采样区域
-        if 方向 == "左" and 左 < 0:
-            # 取最左侧的一列像素进行采样
-            采样左 = 0
-            采样右 = min(采样宽度, 宽)
-            采样上 = max(0, 上)
-            采样下 = min(高, 下)
-        elif 方向 == "右" and 右 > 宽:
-            # 取最右侧的一列像素进行采样
-            采样右 = 宽
-            采样左 = max(0, 宽 - 采样宽度)
-            采样上 = max(0, 上)
-            采样下 = min(高, 下)
-        elif 方向 == "上" and 上 < 0:
-            # 取最上方的一行像素进行采样
-            采样上 = 0
-            采样下 = min(采样宽度, 高)
-            采样左 = max(0, 左)
-            采样右 = min(宽, 右)
-        elif 方向 == "下" and 下 > 高:
-            # 取最下方的一行像素进行采样
-            采样下 = 高
-            采样上 = max(0, 高 - 采样宽度)
-            采样左 = max(0, 左)
-            采样右 = min(宽, 右)
+        # Define sampling area
+        if direction == "left" and left < 0:
+            # Sample the leftmost column of pixels
+            sample_left = 0
+            sample_right = min(sample_width, width)
+            sample_top = max(0, top)
+            sample_bottom = min(height_cm, bottom)
+        elif direction == "right" and right > width:
+            # Sample the rightmost column of pixels
+            sample_right = width
+            sample_left = max(0, width - sample_width)
+            sample_top = max(0, top)
+            sample_bottom = min(height_cm, bottom)
+        elif direction == "top" and top < 0:
+            # Sample the topmost row of pixels
+            sample_top = 0
+            sample_bottom = min(sample_width, height_cm)
+            sample_left = max(0, left)
+            sample_right = min(width, right)
+        elif direction == "bottom" and bottom > height_cm:
+            # Sample the bottommost row of pixels
+            sample_bottom = height_cm
+            sample_top = max(0, height_cm - sample_width)
+            sample_left = max(0, left)
+            sample_right = min(width, right)
         else:
-            # 不需要填充或方向无效，返回黑色
+            # No fill needed or direction invalid, return black
             return (0, 0, 0)
 
-        # 提取采样区域的像素
-        if 采样右 > 采样左 and 采样下 > 采样上:
-            采样区域 = 图像.crop((采样左, 采样上, 采样右, 采样下))
-            像素数据 = list(采样区域.getdata())
+        # Extract pixels from the sampling area
+        if sample_right > sample_left and sample_bottom > sample_top:
+            sample_region = image.crop((sample_left, sample_top, sample_right, sample_bottom))
+            pixel_data = list(sample_region.getdata())
 
-            if 像素数据:
-                # 对颜色进行量化（将相近颜色归为一类）
-                量化像素 = []
-                for r, g, b in 像素数据:
-                    # 将颜色量化为16级，减少颜色种类
-                    量化_r = (r // 16) * 16
-                    量化_g = (g // 16) * 16
-                    量化_b = (b // 16) * 16
-                    量化像素.append((量化_r, 量化_g, 量化_b))
+            if pixel_data:
+                # Quantize colors (group similar colors together)
+                quantize_pixels = []
+                for r, g, b in pixel_data:
+                    # Quantize colors to 16 levels to reduce color variety
+                    quantize_r = (r // 16) * 16
+                    quantize_g = (g // 16) * 16
+                    quantize_b = (b // 16) * 16
+                    quantize_pixels.append((quantize_r, quantize_g, quantize_b))
 
-                # 计算众数颜色
-                颜色计数 = Counter(量化像素)
-                众数颜色 = 颜色计数.most_common(1)[0][0]
-                return 众数颜色
+                # Calculate mode color
+                color_count = Counter(quantize_pixels)
+                mode_color = color_count.most_common(1)[0][0]
+                return mode_color
 
         return (0, 0, 0)
 
-    def 获取边缘像素填充图像(self, 图像, 目标区域, 原始宽, 原始高, is_mask=False):
-        """使用众数颜色进行填充，每个需要填充的方向都使用该方向的边缘众数颜色填充"""
-        左, 上, 右, 下 = 目标区域
+    def get_edge_pixel_padded_image(self, image, target_area, raw_width, original_height, is_mask=False):
+        """Fill using mode color; each direction uses the edge mode color of that direction for filling."""
+        left, top, right, bottom = target_area
 
-        # 计算实际需要的尺寸
-        目标宽 = 右 - 左
-        目标高 = 下 - 上
+        # Calculate the actual required size
+        target_width = right - left
+        target_height = bottom - top
 
-        # 创建目标图像
+        # Create target image
         if is_mask:
-            # 对于遮罩，超出部分始终用黑色填充
-            目标图像 = Image.new("L", (目标宽, 目标高), 0)
+            # For masks, parts exceeding boundary are always filled with black
+            target_img = Image.new("L", (target_width, target_height), 0)
         else:
-            # 对于图像，使用原图模式
-            目标图像 = Image.new(图像.mode, (目标宽, 目标高))
+            # For images, use original image mode
+            target_img = Image.new(image.mode, (target_width, target_height))
 
-            # 预计算各方向的众数颜色
-            左众数 = self.获取颜色众数(图像, (左, 上, 右, 下), "左")
-            右众数 = self.获取颜色众数(图像, (左, 上, 右, 下), "右")
-            上众数 = self.获取颜色众数(图像, (左, 上, 右, 下), "上")
-            下众数 = self.获取颜色众数(图像, (左, 上, 右, 下), "下")
+            # Precompute mode colors in each direction
+            left_mode = self.get_color_mode(image, (left, top, right, bottom), "left")
+            right_mode = self.get_color_mode(image, (left, top, right, bottom), "right")
+            top_mode_color = self.get_color_mode(image, (left, top, right, bottom), "top")
+            bottom_mode_color = self.get_color_mode(image, (left, top, right, bottom), "bottom")
 
-        # 计算在原始图像内的有效区域
-        有效左 = max(0, 左)
-        有效上 = max(0, 上)
-        有效右 = min(原始宽, 右)
-        有效下 = min(原始高, 下)
+        # Calculate valid region within original image
+        valid_left = max(0, left)
+        valid_top = max(0, top)
+        valid_right = min(raw_width, right)
+        valid_bottom = min(original_height, bottom)
 
-        # 计算在目标图像中的对应位置
-        目标左偏移 = 有效左 - 左
-        目标上偏移 = 有效上 - 上
+        # Calculate corresponding position in target image
+        target_left_offset = valid_left - left
+        target_top_offset = valid_top - top
 
-        # 如果有有效区域，从原图复制
-        if 有效右 > 有效左 and 有效下 > 有效上:
-            有效区域 = 图像.crop((有效左, 有效上, 有效右, 有效下))
-            目标图像.paste(有效区域, (目标左偏移, 目标上偏移))
+        # If valid region exists, copy from original image
+        if valid_right > valid_left and valid_bottom > valid_top:
+            valid_region = image.crop((valid_left, valid_top, valid_right, valid_bottom))
+            target_img.paste(valid_region, (target_left_offset, target_top_offset))
 
-        # 对于图像，使用众数颜色填充超出边界的部分
+        # For images, use mode color to fill parts exceeding boundary
         if not is_mask:
-            # 判断需要填充的方向（每个方向独立判断，不再限制只填充一个方向）
-            需要填充左 = 左 < 0
-            需要填充右 = 右 > 原始宽
-            需要填充上 = 上 < 0
-            需要填充下 = 下 > 原始高
+            # Determine the direction to fill (each direction is judged independently, no longer limited to filling only one direction)
+            need_pad_left = left < 0
+            need_pad_right = right > raw_width
+            need_pad_top = top < 0
+            need_pad_bottom = bottom > original_height
 
-            # 左侧填充
-            if 需要填充左:
-                填充宽度 = -左
-                for x in range(填充宽度):
-                    for y in range(目标高):
-                        目标图像.putpixel((x, y), 左众数)
+            # Left padding
+            if need_pad_left:
+                fill_width = -left
+                for x in range(fill_width):
+                    for y in range(target_height):
+                        target_img.putpixel((x, y), left_mode)
 
-            # 右侧填充
-            if 需要填充右:
-                填充宽度 = 右 - 原始宽
-                起始x = 目标宽 - 填充宽度
-                for x in range(起始x, 目标宽):
-                    for y in range(目标高):
-                        目标图像.putpixel((x, y), 右众数)
+            # Right padding
+            if need_pad_right:
+                fill_width = right - raw_width
+                start_x = target_width - fill_width
+                for x in range(start_x, target_width):
+                    for y in range(target_height):
+                        target_img.putpixel((x, y), right_mode)
 
-            # 上方填充
-            if 需要填充上:
-                填充高度 = -上
-                for y in range(填充高度):
-                    for x in range(目标宽):
-                        目标图像.putpixel((x, y), 上众数)
+            # Top fill
+            if need_pad_top:
+                fill_height = -top
+                for y in range(fill_height):
+                    for x in range(target_width):
+                        target_img.putpixel((x, y), top_mode_color)
 
-            # 下方填充
-            if 需要填充下:
-                填充高度 = 下 - 原始高
-                起始y = 目标高 - 填充高度
-                for y in range(起始y, 目标高):
-                    for x in range(目标宽):
-                        目标图像.putpixel((x, y), 下众数)
+            # Bottom fill
+            if need_pad_bottom:
+                fill_height = bottom - original_height
+                start_y = target_height - fill_height
+                for y in range(start_y, target_height):
+                    for x in range(target_width):
+                        target_img.putpixel((x, y), bottom_mode_color)
 
-        return 目标图像
+        return target_img
 
-    def 裁剪图像(self, 图像, 遮罩, 遮罩填充, 扩展系数上, 扩展系数下, 扩展系数左, 扩展系数右,
-                  输出尺寸, 自定义宽, 自定义高, 倍数取整):
-        # 确保输入是单张图像
-        if 图像.shape[0] > 1:
-            图像 = 图像[0:1]
-        if 遮罩.shape[0] > 1:
-            遮罩 = 遮罩[0:1]
+    def crop_image(self, image, mask, mask_fill, expand_coeff_up, expand_coeff_down, expand_coeff_left, expand_coeff_right,
+                  output_size, custom_width, custom_height, multiplier_rounded):
+        # Ensure input is a single image
+        if image.shape[0] > 1:
+            image = image[0:1]
+        if mask.shape[0] > 1:
+            mask = mask[0:1]
 
-        # 转换tensor为numpy数组
-        图像_np = 图像[0].cpu().numpy()
-        遮罩_np = 遮罩[0].cpu().numpy()
+        # Convert tensor to numpy array
+        image_np = image[0].cpu().numpy()
+        mask_np = mask[0].cpu().numpy()
 
-        原始高, 原始宽 = 图像_np.shape[:2]
-        纯白像素总数 = np.count_nonzero(遮罩_np == 1.0)
-        # 在填孔和裁剪前替换，接缝中保存的原始遮罩也必须是这张全白遮罩。
-        if 纯白像素总数 < 10:
-            遮罩 = torch.ones((1, 原始高, 原始宽), dtype=遮罩.dtype, device=遮罩.device)
-            遮罩_np = 遮罩[0].cpu().numpy()
+        original_height, raw_width = image_np.shape[:2]
+        total_white_pixels = np.count_nonzero(mask_np == 1.0)
+        # Replace before filling holes and cropping; the original mask saved in the seam must also be this full white mask.
+        if total_white_pixels < 10:
+            mask = torch.ones((1, original_height, raw_width), dtype=mask.dtype, device=mask.device)
+            mask_np = mask[0].cpu().numpy()
 
-        # 保存填充后的遮罩到接缝数据
-        填充后遮罩_np = 遮罩_np.copy()
+        # Save filled mask to seam data
+        filled_mask_np = mask_np.copy()
 
-        # 根据遮罩填充开关处理遮罩
-        if 遮罩填充:
-            填充后遮罩_np = self.填充遮罩孔洞(遮罩_np)
+        # Process mask based on fill switch
+        if mask_fill:
+            filled_mask_np = self.fill_mask_holes(mask_np)
 
-        # 找到遮罩的非零区域边界（使用填充后的遮罩）
-        非零区域 = np.where(填充后遮罩_np > 0.1)  # 使用阈值避免噪点
-        最小y, 最大y = np.min(非零区域[0]), np.max(非零区域[0])
-        最小x, 最大x = np.min(非零区域[1]), np.max(非零区域[1])
-        # np.max返回的是最大索引(0-based)，实际尺寸需要+1
-        遮罩宽 = 最大x - 最小x + 1
-        遮罩高 = 最大y - 最小y + 1
+        # Find non-zero region boundary of mask (using filled mask)
+        non_zero_area = np.where(filled_mask_np > 0.1)  # Use threshold to avoid noise
+        min_y, max_y = np.min(non_zero_area[0]), np.max(non_zero_area[0])
+        min_x, max_x = np.min(non_zero_area[1]), np.max(non_zero_area[1])
+        # np.max returns the maximum index (0-based), actual size needs +1
+        mask_w = max_x - min_x + 1
+        mask_h = max_y - min_y + 1
 
-        # 计算遮罩最短边
-        遮罩最短边 = min(遮罩宽, 遮罩高)
+        # Calculate the shortest side of the mask
+        mask_shortest_side = min(mask_w, mask_h)
 
-        # 计算四个方向的扩展量（分别乘以遮罩最短边像素值*(扩展系数-1)）
-        扩展量上 = int(遮罩最短边 * (扩展系数上 - 1.0))
-        扩展量下 = int(遮罩最短边 * (扩展系数下 - 1.0))
-        扩展量左 = int(遮罩最短边 * (扩展系数左 - 1.0))
-        扩展量右 = int(遮罩最短边 * (扩展系数右 - 1.0))
+        # Calculate expansion amounts for four directions (multiply mask's shortest side pixel value by (expansion coefficient - 1))
+        expand_amount_up = int(mask_shortest_side * (expand_coeff_up - 1.0))
+        expand_amount_down = int(mask_shortest_side * (expand_coeff_down - 1.0))
+        expand_amount_left = int(mask_shortest_side * (expand_coeff_left - 1.0))
+        expand_amount_right = int(mask_shortest_side * (expand_coeff_right - 1.0))
 
-        # 限制扩展量不超过原图边界
-        扩展量上 = min(扩展量上, 最小y)  # 向上扩展不能超过图像顶部
-        扩展量下 = min(扩展量下, 原始高 - 最大y - 1)  # 向下扩展不能超过图像底部
-        扩展量左 = min(扩展量左, 最小x)  # 向左扩展不能超过图像左侧
-        扩展量右 = min(扩展量右, 原始宽 - 最大x - 1)  # 向右扩展不能超过图像右侧
+        # Limit expansion amount not to exceed original image boundaries
+        expand_amount_up = min(expand_amount_up, min_y)  # Upward expansion cannot exceed image top
+        expand_amount_down = min(expand_amount_down, original_height - max_y - 1)  # Downward expansion cannot exceed image bottom
+        expand_amount_left = min(expand_amount_left, min_x)  # Leftward expansion cannot exceed image left side
+        expand_amount_right = min(expand_amount_right, raw_width - max_x - 1)  # Rightward expansion cannot exceed image right side
 
-        # 计算基础裁剪区域（遮罩区域 + 各方向扩展量）
-        基础顶部 = 最小y - 扩展量上
-        基础底部 = 最大y + 1 + 扩展量下
-        基础左侧 = 最小x - 扩展量左
-        基础右侧 = 最大x + 1 + 扩展量右
+        # Calculate base crop region (mask_region + expansion amounts in all directions)
+        base_top = min_y - expand_amount_up
+        base_bottom = max_y + 1 + expand_amount_down
+        base_left = min_x - expand_amount_left
+        base_right = max_x + 1 + expand_amount_right
 
-        # 根据输出尺寸选项确定最终裁剪区域
-        if 输出尺寸 == "原像素":
-            # 原像素：遮罩+扩展量，然后倍数取整
-            裁剪宽 = 基础右侧 - 基础左侧
-            裁剪高 = 基础底部 - 基础顶部
+        # Determine final crop area based on output size option
+        if output_size == "orig_px":
+            # Original pixels: mask + expansion amount, then round to multiple
+            crop_w = base_right - base_left
+            crop_h = base_bottom - base_top
 
-            if 倍数取整 > 1:
-                # 向上取整，确保不裁掉像素，多余的由边缘颜色填充
-                裁剪宽 = self.计算倍数取整_向上(裁剪宽, 倍数取整)
-                裁剪高 = self.计算倍数取整_向上(裁剪高, 倍数取整)
+            if multiplier_rounded > 1:
+                # Round up to ensure no pixels are cropped; excess filled by edge color
+                crop_w = self.calculate_multiple_rounding_up(crop_w, multiplier_rounded)
+                crop_h = self.calculate_multiple_rounding_up(crop_h, multiplier_rounded)
 
-            # 保持中心点不变，调整尺寸
-            中心x = (基础左侧 + 基础右侧) // 2
-            中心y = (基础顶部 + 基础底部) // 2
+            # Keep center point unchanged, adjust_size
+            center_x = (base_left + base_right) // 2
+            center_y = (base_top + base_bottom) // 2
 
-            最终左侧 = 中心x - 裁剪宽 // 2
-            最终右侧 = 最终左侧 + 裁剪宽
-            最终顶部 = 中心y - 裁剪高 // 2
-            最终底部 = 最终顶部 + 裁剪高
+            final_left = center_x - crop_w // 2
+            final_right = final_left + crop_w
+            final_top = center_y - crop_h // 2
+            final_bottom = final_top + crop_h
 
-        elif 输出尺寸 == "原像素1：1":
-            # 原像素1：1：取最小外接正方形，然后倍数取整
-            基础宽 = 基础右侧 - 基础左侧
-            基础高 = 基础底部 - 基础顶部
-            目标尺寸 = max(基础宽, 基础高)
+        elif output_size == "original_pixel_1_1":
+            # Original pixel 1:1: take the minimum bounding square, then round to multiple
+            base_width = base_right - base_left
+            base_height = base_bottom - base_top
+            target_size = max(base_width, base_height)
 
-            if 倍数取整 > 1:
-                目标尺寸 = self.计算倍数取整_向上(目标尺寸, 倍数取整)
+            if multiplier_rounded > 1:
+                target_size = self.calculate_multiple_rounding_up(target_size, multiplier_rounded)
 
-            # 保持中心点不变，调整尺寸
-            中心x = (基础左侧 + 基础右侧) // 2
-            中心y = (基础顶部 + 基础底部) // 2
+            # Keep center point unchanged, adjust_size
+            center_x = (base_left + base_right) // 2
+            center_y = (base_top + base_bottom) // 2
 
-            最终左侧 = 中心x - 目标尺寸 // 2
-            最终右侧 = 最终左侧 + 目标尺寸
-            最终顶部 = 中心y - 目标尺寸 // 2
-            最终底部 = 最终顶部 + 目标尺寸
+            final_left = center_x - target_size // 2
+            final_right = final_left + target_size
+            final_top = center_y - target_size // 2
+            final_bottom = final_top + target_size
 
-        else:  # 自定义宽高
-            # 计算扩展后的遮罩矩形框宽高
-            基础宽 = 基础右侧 - 基础左侧
-            基础高 = 基础底部 - 基础顶部
+        else:  # Custom width and height
+            # Calculate the width and height of the expanded mask rectangle
+            base_width = base_right - base_left
+            base_height = base_bottom - base_top
 
-            # 当一个为0另一个不为0时，不为0的值为长边输出尺寸
-            if (自定义宽 == 0 and 自定义高 != 0) or (自定义宽 != 0 and 自定义高 == 0):
-                长边尺寸 = 自定义宽 if 自定义宽 != 0 else 自定义高
-                if 基础宽 >= 基础高:
-                    # 宽为长边
-                    目标宽 = 长边尺寸
-                    目标高 = int(长边尺寸 * 基础高 / 基础宽)
+            # When one is 0 and the other is not, the non-zero value is the long side output size
+            if (custom_width == 0 and custom_height != 0) or (custom_width != 0 and custom_height == 0):
+                long_side_size = custom_width if custom_width != 0 else custom_height
+                if base_width >= base_height:
+                    # Width is the long edge
+                    target_width = long_side_size
+                    target_height = int(long_side_size * base_height / base_width)
                 else:
-                    # 高为长边
-                    目标高 = 长边尺寸
-                    目标宽 = int(长边尺寸 * 基础宽 / 基础高)
-                # 应用倍数取整
-                if 倍数取整 > 1:
-                    目标宽 = self.计算倍数取整(目标宽, 倍数取整)
-                    目标高 = self.计算倍数取整(目标高, 倍数取整)
+                    # Height is the longer side
+                    target_height = long_side_size
+                    target_width = int(long_side_size * base_width / base_height)
+                # Apply multiple rounding
+                if multiplier_rounded > 1:
+                    target_width = self.calculate_multiple_rounding(target_width, multiplier_rounded)
+                    target_height = self.calculate_multiple_rounding(target_height, multiplier_rounded)
             else:
-                # 原有逻辑：先对用户输入进行倍数取整
-                目标宽 = 自定义宽
-                目标高 = 自定义高
-                if 倍数取整 > 1:
-                    目标宽 = self.计算倍数取整(目标宽, 倍数取整)
-                    目标高 = self.计算倍数取整(目标高, 倍数取整)
+                # Original logic: first round user input to multiple
+                target_width = custom_width
+                target_height = custom_height
+                if multiplier_rounded > 1:
+                    target_width = self.calculate_multiple_rounding(target_width, multiplier_rounded)
+                    target_height = self.calculate_multiple_rounding(target_height, multiplier_rounded)
 
-            # 计算基础宽高比和目标宽高比
-            基础宽高比 = 基础宽 / 基础高
-            目标宽高比 = 目标宽 / 目标高
+            # Calculate the base aspect ratio and target aspect ratio
+            base_aspect_ratio = base_width / base_height
+            target_aspect_ratio = target_width / target_height
 
-            # 确定扩展方向
-            if 基础宽高比 < 目标宽高比:
-                # 需要扩展宽度
-                扩展后宽 = int(基础高 * 目标宽高比)
-                扩展后高 = 基础高
+            # Determine expansion direction
+            if base_aspect_ratio < target_aspect_ratio:
+                # Needs expansion width
+                expanded_width = int(base_height * target_aspect_ratio)
+                expanded_height = base_height
             else:
-                # 需要扩展高度
-                扩展后宽 = 基础宽
-                扩展后高 = int(基础宽 / 目标宽高比)
+                # Needs expansion height
+                expanded_width = base_width
+                expanded_height = int(base_width / target_aspect_ratio)
 
-            # 保持中心点不变，调整尺寸
-            中心x = (基础左侧 + 基础右侧) // 2
-            中心y = (基础顶部 + 基础底部) // 2
+            # Keep center point unchanged, adjust_size
+            center_x = (base_left + base_right) // 2
+            center_y = (base_top + base_bottom) // 2
 
-            最终左侧 = 中心x - 扩展后宽 // 2
-            最终右侧 = 最终左侧 + 扩展后宽
-            最终顶部 = 中心y - 扩展后高 // 2
-            最终底部 = 最终顶部 + 扩展后高
+            final_left = center_x - expanded_width // 2
+            final_right = final_left + expanded_width
+            final_top = center_y - expanded_height // 2
+            final_bottom = final_top + expanded_height
 
-        # 转换为整数坐标
-        最终左侧 = int(最终左侧)
-        最终右侧 = int(最终右侧)
-        最终顶部 = int(最终顶部)
-        最终底部 = int(最终底部)
+        # Convert to integer coordinates
+        final_left = int(final_left)
+        final_right = int(final_right)
+        final_top = int(final_top)
+        final_bottom = int(final_bottom)
 
-        # 计算实际裁剪尺寸
-        裁剪宽 = 最终右侧 - 最终左侧
-        裁剪高 = 最终底部 - 最终顶部
+        # Calculate the actual cropping size
+        crop_w = final_right - final_left
+        crop_h = final_bottom - final_top
 
-        # 转换为PIL图像进行处理
-        pil图像 = Image.fromarray((图像_np * 255).astype(np.uint8))
-        pil遮罩 = Image.fromarray((填充后遮罩_np * 255).astype(np.uint8))
+        # Convert to PIL for processing
+        pil_image = Image.fromarray((image_np * 255).astype(np.uint8))
+        pil_mask = Image.fromarray((filled_mask_np * 255).astype(np.uint8))
 
-        # 获取裁剪区域（使用新的填充方法）
-        裁剪图像 = self.获取边缘像素填充图像(pil图像, (最终左侧, 最终顶部, 最终右侧, 最终底部), 原始宽, 原始高, is_mask=False)
-        裁剪遮罩 = self.获取边缘像素填充图像(pil遮罩, (最终左侧, 最终顶部, 最终右侧, 最终底部), 原始宽, 原始高, is_mask=True)
+        # Get crop region (using new padding method)
+        crop_image = self.get_edge_pixel_padded_image(pil_image, (final_left, final_top, final_right, final_bottom), raw_width, original_height, is_mask=False)
+        crop_mask = self.get_edge_pixel_padded_image(pil_mask, (final_left, final_top, final_right, final_bottom), raw_width, original_height, is_mask=True)
 
-        # 保存未缩放的裁剪图像和遮罩，用于恢复时计算位置
-        未缩放裁剪图像 = 裁剪图像.copy()
-        未缩放裁剪遮罩 = 裁剪遮罩.copy()
+        # Save unscaled crop image and mask for position calculation during restoration
+        unscaled_crop_image = crop_image.copy()
+        unscaled_crop_mask = crop_mask.copy()
 
-        # 对于自定义宽高模式，需要等比例缩放到目标尺寸
-        if 输出尺寸 == "自定义宽高":
-            当前宽, 当前高 = 裁剪图像.size
-            缩放比例宽 = 目标宽 / 当前宽
-            缩放比例高 = 目标高 / 当前高
-            缩放比例 = min(缩放比例宽, 缩放比例高)
+        # For custom width/height mode, need to scale proportionally to target size
+        if output_size == "custom_w_h":
+            current_width, current_height = crop_image.size
+            scale_ratio_width = target_width / current_width
+            scale_ratio_height = target_height / current_height
+            scale_ratio = min(scale_ratio_width, scale_ratio_height)
 
-            缩放宽 = int(当前宽 * 缩放比例)
-            缩放高 = int(当前高 * 缩放比例)
+            scale_width = int(current_width * scale_ratio)
+            scale_height = int(current_height * scale_ratio)
 
-            裁剪图像 = 裁剪图像.resize((缩放宽, 缩放高), Image.LANCZOS)
-            裁剪遮罩 = 裁剪遮罩.resize((缩放宽, 缩放高), Image.LANCZOS)
+            crop_image = crop_image.resize((scale_width, scale_height), Image.LANCZOS)
+            crop_mask = crop_mask.resize((scale_width, scale_height), Image.LANCZOS)
 
-            # 如果需要，填充到目标尺寸
-            if 缩放宽 != 目标宽 or 缩放高 != 目标高:
-                # 创建目标尺寸图像，用黑色填充
-                最终图像 = Image.new(裁剪图像.mode, (目标宽, 目标高), 0)
-                最终遮罩 = Image.new(裁剪遮罩.mode, (目标宽, 目标高), 0)
+            # Pad to target size if needed
+            if scale_width != target_width or scale_height != target_height:
+                # Create target size image, filled with black
+                final_image = Image.new(crop_image.mode, (target_width, target_height), 0)
+                final_mask = Image.new(crop_mask.mode, (target_width, target_height), 0)
 
-                # 计算粘贴位置（居中）
-                左偏移 = (目标宽 - 缩放宽) // 2
-                上偏移 = (目标高 - 缩放高) // 2
+                # Calculate the paste position (centered)
+                left_offset = (target_width - scale_width) // 2
+                top_offset = (target_height - scale_height) // 2
 
-                最终图像.paste(裁剪图像, (左偏移, 上偏移))
-                最终遮罩.paste(裁剪遮罩, (左偏移, 上偏移))
+                final_image.paste(crop_image, (left_offset, top_offset))
+                final_mask.paste(crop_mask, (left_offset, top_offset))
 
-                裁剪图像 = 最终图像
-                裁剪遮罩 = 最终遮罩
+                crop_image = final_image
+                crop_mask = final_mask
 
-                # 保存填充信息
-                填充信息 = (左偏移, 上偏移, 缩放宽, 缩放高, 目标宽, 目标高)
+                # Save fill information
+                fill_info = (left_offset, top_offset, scale_width, scale_height, target_width, target_height)
             else:
-                填充信息 = None
+                fill_info = None
         else:
-            目标宽, 目标高 = 裁剪图像.size
-            填充信息 = None
+            target_width, target_height = crop_image.size
+            fill_info = None
 
-        # 转换回numpy数组
-        最终图像_np = np.array(裁剪图像).astype(np.float32) / 255.0
-        最终遮罩_np = np.array(裁剪遮罩).astype(np.float32) / 255.0
+        # Convert back to numpy array
+        final_image_np = np.array(crop_image).astype(np.float32) / 255.0
+        final_mask_np = np.array(crop_mask).astype(np.float32) / 255.0
 
-        # 转换为tensor
-        最终图像_tensor = torch.from_numpy(最终图像_np)[None, ...]
-        最终遮罩_tensor = torch.from_numpy(最终遮罩_np)[None, ...]
+        # Convert to tensor
+        final_image_tensor = torch.from_numpy(final_image_np)[None, ...]
+        final_mask_tensor = torch.from_numpy(final_mask_np)[None, ...]
 
-        # 计算缩放比例（用于恢复）
-        if 输出尺寸 == "自定义宽高":
-            # 自定义宽高模式下，有两次缩放：从裁剪区域到扩展区域，再到目标尺寸
-            原始裁剪宽 = 最终右侧 - 最终左侧
-            原始裁剪高 = 最终底部 - 最终顶部
-            扩展后宽 = 未缩放裁剪图像.size[0]
-            扩展后高 = 未缩放裁剪图像.size[1]
+        # Calculate the scaling ratio (for restoration)
+        if output_size == "custom_w_h":
+            # In custom width/height mode, there are two scaling steps: from crop area to expanded area, then to target size
+            original_crop_width = final_right - final_left
+            original_crop_height = final_bottom - final_top
+            expanded_width = unscaled_crop_image.size[0]
+            expanded_height = unscaled_crop_image.size[1]
 
-            缩放比例宽 = 扩展后宽 / 原始裁剪宽
-            缩放比例高 = 扩展后高 / 原始裁剪高
-            最终缩放宽 = 目标宽 / 扩展后宽 if 输出尺寸 == "自定义宽高" else 1.0
-            最终缩放高 = 目标高 / 扩展后高 if 输出尺寸 == "自定义宽高" else 1.0
+            scale_ratio_width = expanded_width / original_crop_width
+            scale_ratio_height = expanded_height / original_crop_height
+            final_scale_width = target_width / expanded_width if output_size == "custom_w_h" else 1.0
+            final_scale_height = target_height / expanded_height if output_size == "custom_w_h" else 1.0
         else:
-            # 其他模式下，只有一次缩放：从裁剪区域到目标尺寸
-            原始裁剪宽 = 最终右侧 - 最终左侧
-            原始裁剪高 = 最终底部 - 最终顶部
-            缩放比例宽 = 目标宽 / 原始裁剪宽
-            缩放比例高 = 目标高 / 原始裁剪高
-            最终缩放宽 = 1.0
-            最终缩放高 = 1.0
+            # In other modes, only one scaling: from crop area to target size
+            original_crop_width = final_right - final_left
+            original_crop_height = final_bottom - final_top
+            scale_ratio_width = target_width / original_crop_width
+            scale_ratio_height = target_height / original_crop_height
+            final_scale_width = 1.0
+            final_scale_height = 1.0
 
-        # 创建接缝数据（包含所有必要信息）
-        接缝数据 = {
-            "原始图像": 图像,  # 原始图像tensor
-            "原始遮罩": 遮罩,    # 原始遮罩tensor
-            "填充后遮罩": torch.from_numpy(填充后遮罩_np)[None, ...],
-            "原像素": (原始高, 原始宽),
-            "裁剪区域": (最终顶部, 最终底部, 最终左侧, 最终右侧),
-            "目标尺寸": (目标高, 目标宽),
-            "缩放比例宽": 缩放比例宽,
-            "缩放比例高": 缩放比例高,
-            "最终缩放宽": 最终缩放宽,
-            "最终缩放高": 最终缩放高,
-            "输出尺寸模式": 输出尺寸,
-            "填充信息": 填充信息,  # 保存填充信息用于恢复
-            "遮罩填充": 遮罩填充,
-            "遮罩白色区域宽": 遮罩宽,
-            "遮罩白色区域高": 遮罩高,
-            "未缩放裁剪遮罩": 未缩放裁剪遮罩  # 保存未缩放的裁剪遮罩用于恢复
+        # Create seam data (containing all necessary information)
+        seam_data = {
+            "original_image": image,  # Original image tensor
+            "original_mask": mask,    # Original mask tensor
+            "mask_after_fill": torch.from_numpy(filled_mask_np)[None, ...],
+            "orig_px": (original_height, raw_width),
+            "crop_area": (final_top, final_bottom, final_left, final_right),
+            "target_size": (target_height, target_width),
+            "scale_ratio_width": scale_ratio_width,
+            "scale_ratio_height": scale_ratio_height,
+            "final_scale_width": final_scale_width,
+            "final_scale_height": final_scale_height,
+            "output_size_mode": output_size,
+            "fill_info": fill_info,  # Save fill info for restoration
+            "mask_fill": mask_fill,
+            "mask_white_area_width": mask_w,
+            "mask_white_area_height": mask_h,
+            "unscaled_crop_mask": unscaled_crop_mask  # Save unscaled crop mask for restoration
         }
 
-        return (接缝数据, 最终图像_tensor, 最终遮罩_tensor)
+        return (seam_data, final_image_tensor, final_mask_tensor)
 
 
-class 孤海_裁剪恢复:
+class guhai_crop_restore:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "接缝": ("SEAM",),
-                "裁剪图像": ("IMAGE",),
-                "遮罩扩展百分比": ("INT", {"default": 5, "min": 0, "max": 30, "step": 1}),
-                "遮罩羽化百分比": ("INT", {"default": 5, "min": 0, "max": 30, "step": 1}),
+                "seam": ("SEAM",),
+                "crop_image": ("IMAGE",),
+                "mask_expansion_percentage": ("INT", {"default": 5, "min": 0, "max": 30, "step": 1}),
+                "mask_feather_percentage": ("INT", {"default": 5, "min": 0, "max": 30, "step": 1}),
             },
             "optional": {
-                "裁剪遮罩": ("MASK",),
-                "背景图像": ("IMAGE",),
-                "颜色还原强度": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.1,
-                                     "tooltip": "与原图对应裁剪区域比较，统一修正返回裁剪图的明度和颜色；0为关闭"}),
+                "crop_mask": ("MASK",),
+                "background_image": ("IMAGE",),
+                "color_restoration_intensity": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 1.0, "step": 0.1,
+                                     "tooltip": "Compare with the corresponding cropped area of the original image, uniformly correct the brightness and color of the returned cropped image; 0 is off"}),
             }
         }
 
     RETURN_TYPES = ("IMAGE",)
-    RETURN_NAMES = ("图像",)
-    FUNCTION = "恢复图像"
-    CATEGORY = "💧孤海工具箱/遮罩"
+    RETURN_NAMES = ("image",)
+    FUNCTION = "Restore Image"
+    CATEGORY = "💧 Goohai Toolbox/Mask"
 
     def tensor2pil(self, image):
-        """将tensor转换为PIL图像"""
+        """Convert tensor to PIL image"""
         return Image.fromarray(np.clip(255. * image.cpu().numpy().squeeze(), 0, 255).astype(np.uint8))
 
     def pil2tensor(self, image):
-        """将PIL图像转换为tensor"""
+        """Convert PIL image to tensor"""
         return torch.from_numpy(np.array(image).astype(np.float32) / 255.0).unsqueeze(0)
 
     def image_to_rgb(self, images):
-        """将图像转换为RGB格式"""
+        """Convert image to RGB format"""
         if len(images) > 1:
             tensors = []
             for image in images:
@@ -494,403 +494,403 @@ class 孤海_裁剪恢复:
             pil_image = pil_image.convert('RGB')
             return (self.pil2tensor(pil_image), )
 
-    def 计算百分比像素值(self, 百分比, 遮罩宽, 遮罩高):
-        """将百分比转换为像素值，基于遮罩白色区域宽高的平均值"""
-        if 百分比 == 0:
+    def calculate_pct_pixel_value(self, percentage, mask_w, mask_h):
+        """Convert percentage to pixel value, based on average width/height of white mask area"""
+        if percentage == 0:
             return 0
-        平均值 = (遮罩宽 + 遮罩高) / 2
-        像素值 = int(平均值 * 百分比 / 100)
-        return max(1, 像素值)  # 确保至少为1像素，避免为0
+        mean_value = (mask_w + mask_h) / 2
+        pixel_value = int(mean_value * percentage / 100)
+        return max(1, pixel_value)  # Ensure at least 1 pixel to avoid 0
 
-    def 创建羽化遮罩(self, 遮罩, 扩展, 羽化):
-        """浮点扩展与有限半径高斯羽化，核的尾部平滑归零。"""
-        if 扩展 == 0 and 羽化 == 0:
-            return 遮罩
+    def create_feathered_mask(self, mask, expand, feather):
+        """Float extension with finite radius Gaussian feathering, smoothing kernel tail to zero."""
+        if expand == 0 and feather == 0:
+            return mask
 
-        # 确保遮罩是单通道的numpy数组
-        if 遮罩.ndim == 3:
-            遮罩 = 遮罩[:, :, 0] if 遮罩.shape[2] > 1 else 遮罩[:, :, 0]
+        # Ensure mask is a single-channel numpy array
+        if mask.ndim == 3:
+            mask = mask[:, :, 0] if mask.shape[2] > 1 else mask[:, :, 0]
 
-        # 从这里开始保持float32。遮罩如果先压成uint8再模糊，大半径时
-        # 只有256个灰度级，容易在贴回后形成可见的波纹和断层。
-        遮罩_float = np.clip(遮罩, 0.0, 1.0).astype(np.float32, copy=False)
+        # Keep float32 from here on. If mask is compressed to uint8 then blurred, at large radii
+        # Only 256 grayscale levels, which can easily form visible ripples and banding after pasting back.
+        mask_float = np.clip(mask, 0.0, 1.0).astype(np.float32, copy=False)
 
-        # 扩展遮罩。小半径保留原始椭圆膨胀；大半径使用距离变换，
-        # 避免创建边长为(2*扩展+1)的大型结构元素。
-        if 扩展 > 0:
-            if 扩展 <= 64:
-                核大小 = max(3, int(扩展) * 2 + 1)  # 确保是奇数
-                核 = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (核大小, 核大小))
-                遮罩_float = cv2.dilate(遮罩_float, 核, iterations=1)
+        # expand_mask. Small radius retains original elliptical expansion; large radius uses distance transform,
+        # Avoid creating large structural elements with side length (2*expand+1).
+        if expand > 0:
+            if expand <= 64:
+                kernel_size = max(3, int(expand) * 2 + 1)  # Ensure it is odd
+                kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (kernel_size, kernel_size))
+                mask_float = cv2.dilate(mask_float, kernel, iterations=1)
             else:
-                # distanceTransform 的耗时主要与像素数量有关，基本不随
-                # 扩展半径平方增长；使用非零像素作为原始遮罩区域。
-                前景 = (遮罩_float > 1e-6).astype(np.uint8)
-                到前景距离 = cv2.distanceTransform(1 - 前景, cv2.DIST_L2, 3)
-                扩展区域 = 到前景距离 <= float(扩展)
-                遮罩_float[扩展区域] = 1.0
+                # The time-consuming part of distanceTransform is mainly related to the number of pixels, basically not depending on
+                # Expand radius squared growth; use non-zero pixels as original mask area.
+                foreground = (mask_float > 1e-6).astype(np.uint8)
+                dist_to_foreground = cv2.distanceTransform(1 - foreground, cv2.DIST_L2, 3)
+                expand_region = dist_to_foreground <= float(expand)
+                mask_float[expand_region] = 1.0
 
-        # 旧核在半径处仍有较大权重，硬截断后，透明区的第一步就会
-        # 跳到非零值。对核的外半段平滑收尾，使过渡的两端斜率归零。
-        if 羽化 > 0:
-            羽化 = float(羽化)
-            原高, 原宽 = 遮罩_float.shape[:2]
-            缩小倍数 = max(1, int(math.ceil(羽化 / 64.0)))
-            工作宽 = max(1, int(round(原宽 / 缩小倍数)))
-            工作高 = max(1, int(round(原高 / 缩小倍数)))
-            if 缩小倍数 > 1:
-                工作遮罩 = cv2.resize(
-                    遮罩_float, (工作宽, 工作高), interpolation=cv2.INTER_AREA
+        # Old kernel still has significant weight at radius; after hard truncation, the first step in transparent area will...
+        # Jump to non-zero values. Smoothly taper the outer half of the kernel so that slopes at both ends of the transition become zero.
+        if feather > 0:
+            feather = float(feather)
+            original_height, original_width = mask_float.shape[:2]
+            shrink_factor = max(1, int(math.ceil(feather / 64.0)))
+            working_width = max(1, int(round(original_width / shrink_factor)))
+            working_height = max(1, int(round(original_height / shrink_factor)))
+            if shrink_factor > 1:
+                working_mask = cv2.resize(
+                    mask_float, (working_width, working_height), interpolation=cv2.INTER_AREA
                 )
             else:
-                工作遮罩 = 遮罩_float
+                working_mask = mask_float
 
-            核列表 = []
-            for 工作半径 in (羽化 * 工作宽 / 原宽, 羽化 * 工作高 / 原高):
-                核半径 = max(1, int(math.ceil(工作半径)))
-                坐标 = np.arange(-核半径, 核半径 + 1, dtype=np.float64)
-                # 核覆盖的是像素单元，半像素余量也让1像素羽化保留邻域权重。
-                距离比例 = np.abs(坐标) / (工作半径 + 0.5)
-                收尾 = np.clip((距离比例 - 0.5) * 2.0, 0.0, 1.0)
-                平滑窗 = 1.0 - 收尾**3 * (收尾 * (收尾 * 6.0 - 15.0) + 10.0)
-                核 = np.exp(-0.5 * (坐标 / 工作半径)**2) * 平滑窗
-                核列表.append(核 / 核.sum())
-            工作遮罩 = cv2.sepFilter2D(
-                工作遮罩, -1, 核列表[0], 核列表[1], borderType=cv2.BORDER_REPLICATE
+            kernel_list = []
+            for working_radius in (feather * working_width / original_width, feather * working_height / original_height):
+                kernel_radius = max(1, int(math.ceil(working_radius)))
+                coords = np.arange(-kernel_radius, kernel_radius + 1, dtype=np.float64)
+                # Kernel covers pixel units; half-pixel margin also preserves neighbor weights for 1-pixel feathering.
+                distance_ratio = np.abs(coords) / (working_radius + 0.5)
+                tail_end = np.clip((distance_ratio - 0.5) * 2.0, 0.0, 1.0)
+                smooth_window = 1.0 - tail_end**3 * (tail_end * (tail_end * 6.0 - 15.0) + 10.0)
+                kernel = np.exp(-0.5 * (coords / working_radius)**2) * smooth_window
+                kernel_list.append(kernel / kernel.sum())
+            working_mask = cv2.sepFilter2D(
+                working_mask, -1, kernel_list[0], kernel_list[1], borderType=cv2.BORDER_REPLICATE
             )
-            if 缩小倍数 > 1:
-                遮罩_float = cv2.resize(
-                    工作遮罩, (原宽, 原高), interpolation=cv2.INTER_LINEAR
+            if shrink_factor > 1:
+                mask_float = cv2.resize(
+                    working_mask, (original_width, original_height), interpolation=cv2.INTER_LINEAR
                 )
             else:
-                遮罩_float = 工作遮罩
+                mask_float = working_mask
 
-        # 限制数值范围，避免边界插值或浮点误差造成极小的越界值。
-        return np.clip(遮罩_float, 0.0, 1.0).astype(np.float32, copy=False)
+        # Limit numerical range to avoid tiny out-of-bounds values caused by boundary interpolation or floating-point errors.
+        return np.clip(mask_float, 0.0, 1.0).astype(np.float32, copy=False)
 
-    def 缩放浮点遮罩(self, 遮罩, 宽, 高):
-        """遮罩缩放不经过8位量化，也不使用有振铃的LANCZOS。"""
-        遮罩 = np.clip(遮罩, 0.0, 1.0).astype(np.float32, copy=False)
-        if 遮罩.shape[:2] == (高, 宽):
-            return 遮罩
-        插值 = cv2.INTER_AREA if 高 <= 遮罩.shape[0] and 宽 <= 遮罩.shape[1] else cv2.INTER_LINEAR
-        return cv2.resize(遮罩, (宽, 高), interpolation=插值)
+    def scale_float_mask(self, mask, width, height_cm):
+        """Mask scaling does not pass through 8-bit quantization, nor use LANCZOS with ringing."""
+        mask = np.clip(mask, 0.0, 1.0).astype(np.float32, copy=False)
+        if mask.shape[:2] == (height_cm, width):
+            return mask
+        interpolation = cv2.INTER_AREA if height_cm <= mask.shape[0] and width <= mask.shape[1] else cv2.INTER_LINEAR
+        return cv2.resize(mask, (width, height_cm), interpolation=interpolation)
 
-    def 恢复遮罩到原始位置(self, 裁剪遮罩, 接缝):
-        """将裁剪遮罩恢复到与未缩放裁剪遮罩相同的大小和位置"""
-        # 获取接缝数据
-        原始高, 原始宽 = 接缝["原像素"]
-        裁剪顶部, 裁剪底部, 裁剪左侧, 裁剪右侧 = 接缝["裁剪区域"]
-        目标高, 目标宽 = 接缝["目标尺寸"]
-        输出尺寸模式 = 接缝.get("输出尺寸模式", "原像素")
-        填充信息 = 接缝.get("填充信息", None)
+    def restore_mask_to_original_pos(self, crop_mask, seam):
+        """Restore cropped mask to same size and position as un-scaled crop mask"""
+        # Get seam data
+        original_height, raw_width = seam["orig_px"]
+        crop_top_edge, crop_bottom, crop_left_side, crop_right = seam["crop_area"]
+        target_height, target_width = seam["target_size"]
+        output_size_mode = seam.get("output_size_mode", "orig_px")
+        fill_info = seam.get("fill_info", None)
 
-        # 计算原始裁剪区域的尺寸
-        原始裁剪高 = 裁剪底部 - 裁剪顶部
-        原始裁剪宽 = 裁剪右侧 - 裁剪左侧
+        # Calculate size of original crop region
+        original_crop_height = crop_bottom - crop_top_edge
+        original_crop_width = crop_right - crop_left_side
 
-        # 将裁剪遮罩转换为numpy
-        裁剪遮罩_np = 裁剪遮罩[0].cpu().numpy()
-        处理高, 处理宽 = 裁剪遮罩_np.shape[:2]
+        # Convert crop mask to numpy
+        crop_mask_np = crop_mask[0].cpu().numpy()
+        process_height, process_width = crop_mask_np.shape[:2]
 
-        # 检查尺寸是否匹配
-        if 处理高 != 目标高 or 处理宽 != 目标宽:
-            # 如果不匹配，先缩放到目标尺寸
-            裁剪遮罩_np = self.缩放浮点遮罩(裁剪遮罩_np, 目标宽, 目标高)
+        # Check if sizes match
+        if process_height != target_height or process_width != target_width:
+            # If not matching, scale to target size first
+            crop_mask_np = self.scale_float_mask(crop_mask_np, target_width, target_height)
 
-        # 对于自定义宽高模式，需要先恢复到扩展后的尺寸
-        if 输出尺寸模式 == "自定义宽高":
-            # 如果有填充信息，先去除填充
-            if 填充信息 is not None:
-                左填充, 上填充, 缩放宽, 缩放高, 目标宽, 目标高 = 填充信息
-                # 从处理后的图像中提取有效区域（去除填充）
-                有效区域 = 裁剪遮罩_np[上填充:上填充+缩放高, 左填充:左填充+缩放宽]
-                裁剪遮罩_np = 有效区域
-                处理高, 处理宽 = 裁剪遮罩_np.shape[:2]
+        # For custom width/height mode, need to restore to expanded size first
+        if output_size_mode == "custom_w_h":
+            # If padding info exists, remove padding first
+            if fill_info is not None:
+                left_padding, top_padding, scale_width, scale_height, target_width, target_height = fill_info
+                # Extract valid region from processed image (remove padding)
+                valid_region = crop_mask_np[top_padding:top_padding+scale_height, left_padding:left_padding+scale_width]
+                crop_mask_np = valid_region
+                process_height, process_width = crop_mask_np.shape[:2]
 
-        return self.缩放浮点遮罩(裁剪遮罩_np, 原始裁剪宽, 原始裁剪高)
+        return self.scale_float_mask(crop_mask_np, original_crop_width, original_crop_height)
 
-    def 检查遮罩是否全黑(self, 遮罩):
-        """检查遮罩是否全黑（几乎没有白色像素）"""
-        if 遮罩 is None:
+    def check_mask_all_black(self, mask):
+        """Check if mask is all black (almost no white pixels)"""
+        if mask is None:
             return True
-        # 计算非零像素的比例
-        非零像素比例 = np.sum(遮罩 > 0.1) / 遮罩.size
-        return 非零像素比例 < 0.001  # 如果非零像素比例小于0.1%，认为是全黑
+        # Calculate the proportion of non-zero pixels
+        non_zero_pixel_ratio = np.sum(mask > 0.1) / mask.size
+        return non_zero_pixel_ratio < 0.001  # If non-zero pixel ratio is less than 0.1%, consider it all black
 
-    def 匹配裁剪颜色(self, 裁剪, 参考, 强度):
-        """先排除明显重绘区域，再从轻微偏色的同位置像素估算统一校色。"""
-        if 强度 <= 0:
-            return 裁剪
-        高, 宽 = 裁剪.shape[:2]
-        比例 = min(1.0, 256.0 / max(高, 宽))
-        工作尺寸 = (max(1, round(宽 * 比例)), max(1, round(高 * 比例)))
-        源 = cv2.resize(裁剪, 工作尺寸, interpolation=cv2.INTER_AREA)
-        目标 = cv2.resize(参考, 工作尺寸, interpolation=cv2.INTER_AREA)
+    def match_crop_color(self, crop, reference, strength):
+        """Exclude obvious redraw areas first, then estimate uniform color correction from slightly off-color pixels at the same location."""
+        if strength <= 0:
+            return crop
+        height_cm, width = crop.shape[:2]
+        ratio = min(1.0, 256.0 / max(height_cm, width))
+        working_size = (max(1, round(width * ratio)), max(1, round(height_cm * ratio)))
+        source = cv2.resize(crop, working_size, interpolation=cv2.INTER_AREA)
+        target = cv2.resize(reference, working_size, interpolation=cv2.INTER_AREA)
 
-        # 局部明暗结构基本不受整体偏色影响，降低新增/移除轮廓的采样权重。
-        源灰度 = cv2.cvtColor(源, cv2.COLOR_RGB2GRAY)
-        目标灰度 = cv2.cvtColor(目标, cv2.COLOR_RGB2GRAY)
-        源细节 = 源灰度 - cv2.GaussianBlur(源灰度, (0, 0), 1.5)
-        目标细节 = 目标灰度 - cv2.GaussianBlur(目标灰度, (0, 0), 1.5)
-        结构权重 = 1.0 / (1.0 + ((源细节 - 目标细节) / 0.02)**2)
-        # 仅接受轻微偏色：RGB各通道最多差24级，明度最多差18级（按0~255计）。
-        候选区域 = (np.max(np.abs(目标 - 源), axis=2) <= 24.0 / 255.0)
-        候选区域 &= (np.abs(目标灰度 - 源灰度) <= 18.0 / 255.0) & (结构权重 > 0.8)
-        # 避开缩小图中混入主体颜色的边界，取样不依赖遮罩形状或大小。
-        候选区域 = cv2.erode(候选区域.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
-        最少样本 = max(16, 候选区域.size * 0.05)
-        if np.count_nonzero(候选区域) < 最少样本:
-            return 裁剪
-        源 = 源[候选区域].astype(np.float64)
-        目标 = 目标[候选区域].astype(np.float64)
-        结构权重 = 结构权重[候选区域]
-        增益 = np.ones(3, dtype=np.float64)
-        偏移 = np.median(目标 - 源, axis=0)
+        # Local light/dark structure is largely unaffected by overall color cast; reduce sampling weight for adding/removing contours.
+        source_grayscale = cv2.cvtColor(source, cv2.COLOR_RGB2GRAY)
+        target_grayscale = cv2.cvtColor(target, cv2.COLOR_RGB2GRAY)
+        source_detail = source_grayscale - cv2.GaussianBlur(source_grayscale, (0, 0), 1.5)
+        target_detail = target_grayscale - cv2.GaussianBlur(target_grayscale, (0, 0), 1.5)
+        structure_weight = 1.0 / (1.0 + ((source_detail - target_detail) / 0.02)**2)
+        # Only accepts slight color cast: max difference of 24 levels per RGB channel, max difference of 18 levels in brightness (based on 0~255).
+        candidate_region = (np.max(np.abs(target - source), axis=2) <= 24.0 / 255.0)
+        candidate_region &= (np.abs(target_grayscale - source_grayscale) <= 18.0 / 255.0) & (structure_weight > 0.8)
+        # Avoid boundaries where main subject colors mix into the scaled-down image; sampling does not depend on mask shape or size.
+        candidate_region = cv2.erode(candidate_region.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(bool)
+        min_samples = max(16, candidate_region.size * 0.05)
+        if np.count_nonzero(candidate_region) < min_samples:
+            return crop
+        source = source[candidate_region].astype(np.float64)
+        target = target[candidate_region].astype(np.float64)
+        structure_weight = structure_weight[candidate_region]
+        gain = np.ones(3, dtype=np.float64)
+        offset = np.median(target - source, axis=0)
         for _ in range(6):
-            残差 = 目标 - (源 * 增益 + 偏移)
-            中心 = np.median(残差, axis=0)
-            尺度 = np.maximum(np.median(np.abs(残差 - 中心), axis=0) * 1.4826, 0.004)
-            偏差 = np.max(np.abs(残差 - 中心) / (4.685 * 尺度), axis=1)
-            权重 = np.maximum(1.0 - 偏差**2, 0.0)**2 * 结构权重
-            权重和 = 权重.sum()
-            if 权重和 < max(16, len(源) * 0.1):
-                return 裁剪
-            权重 = 权重[:, None] / 权重和
-            源均值 = (源 * 权重).sum(axis=0)
-            目标均值 = (目标 * 权重).sum(axis=0)
-            方差 = ((源 - 源均值)**2 * 权重).sum(axis=0)
-            协方差 = ((源 - 源均值) * (目标 - 目标均值) * 权重).sum(axis=0)
-            # 平坦背景缺少对比度信息，增益回归1，主要用偏移校正以免放大噪声。
-            增益 = np.clip((协方差 + 1e-4) / (方差 + 1e-4), 0.9, 1.1)
-            偏移 = np.clip(目标均值 - 源均值 * 增益, -24.0 / 255.0, 24.0 / 255.0)
+            residual = target - (source * gain + offset)
+            center = np.median(residual, axis=0)
+            scale = np.maximum(np.median(np.abs(residual - center), axis=0) * 1.4826, 0.004)
+            deviation = np.max(np.abs(residual - center) / (4.685 * scale), axis=1)
+            weight = np.maximum(1.0 - deviation**2, 0.0)**2 * structure_weight
+            weight_sum = weight.sum()
+            if weight_sum < max(16, len(source) * 0.1):
+                return crop
+            weight = weight[:, None] / weight_sum
+            source_mean = (source * weight).sum(axis=0)
+            target_mean = (target * weight).sum(axis=0)
+            variance = ((source - source_mean)**2 * weight).sum(axis=0)
+            covariance = ((source - source_mean) * (target - target_mean) * weight).sum(axis=0)
+            # Flat background lacks contrast information; gain regression to 1, mainly use offset correction to avoid amplifying noise.
+            gain = np.clip((covariance + 1e-4) / (variance + 1e-4), 0.9, 1.1)
+            offset = np.clip(target_mean - source_mean * gain, -24.0 / 255.0, 24.0 / 255.0)
 
-        稳定区域 = (np.max(np.abs(目标 - (源 * 增益 + 偏移)), axis=1) < 0.035) & (结构权重 > 0.5)
-        if np.count_nonzero(稳定区域) < max(最少样本, len(源) * 0.6):
-            return 裁剪
-        混合强度 = min(float(强度), 1.0)
-        增益 = (1.0 + (增益 - 1.0) * 混合强度).astype(np.float32)
-        偏移 = (偏移 * 混合强度).astype(np.float32)
-        校正 = np.empty_like(裁剪)
-        for 起点 in range(0, 高, 256):
-            校正[起点:起点+256] = np.clip(裁剪[起点:起点+256] * 增益 + 偏移, 0.0, 1.0)
-        return 校正
+        stable_area = (np.max(np.abs(target - (source * gain + offset)), axis=1) < 0.035) & (structure_weight > 0.5)
+        if np.count_nonzero(stable_area) < max(min_samples, len(source) * 0.6):
+            return crop
+        blend_intensity = min(float(strength), 1.0)
+        gain = (1.0 + (gain - 1.0) * blend_intensity).astype(np.float32)
+        offset = (offset * blend_intensity).astype(np.float32)
+        correction = np.empty_like(crop)
+        for start_point in range(0, height_cm, 256):
+            correction[start_point:start_point+256] = np.clip(crop[start_point:start_point+256] * gain + offset, 0.0, 1.0)
+        return correction
 
-    def 恢复图像(self, 接缝, 裁剪图像, 遮罩扩展百分比, 遮罩羽化百分比, 裁剪遮罩=None, 背景图像=None, 颜色还原强度=0.0):
-        # 添加RGB转换功能
-        裁剪图像_rgb = self.image_to_rgb(裁剪图像)[0]
-        if 背景图像 is not None:
-            背景图像_rgb = self.image_to_rgb(背景图像)[0]
+    def restore_image(self, seam, crop_image, mask_expand_pct, mask_feather_pct, crop_mask=None, bg_img=None, color_restore_intensity=0.0):
+        # Add RGB conversion functionality
+        crop_image_rgb = self.image_to_rgb(crop_image)[0]
+        if bg_img is not None:
+            bg_img_rgb = self.image_to_rgb(bg_img)[0]
         else:
-            背景图像_rgb = None
+            bg_img_rgb = None
 
-        # 获取接缝数据
-        原始高, 原始宽 = 接缝["原像素"]
-        裁剪顶部, 裁剪底部, 裁剪左侧, 裁剪右侧 = 接缝["裁剪区域"]
-        目标高, 目标宽 = 接缝["目标尺寸"]
-        缩放比例宽 = 接缝["缩放比例宽"]
-        缩放比例高 = 接缝["缩放比例高"]
-        最终缩放宽 = 接缝.get("最终缩放宽", 1.0)
-        最终缩放高 = 接缝.get("最终缩放高", 1.0)
-        输出尺寸模式 = 接缝.get("输出尺寸模式", "原像素")
-        原始图像 = 接缝["原始图像"]
-        遮罩填充 = 接缝.get("遮罩填充", False)
-        遮罩白色区域宽 = 接缝.get("遮罩白色区域宽", 0)
-        遮罩白色区域高 = 接缝.get("遮罩白色区域高", 0)
-        填充信息 = 接缝.get("填充信息", None)
-        未缩放裁剪遮罩 = 接缝.get("未缩放裁剪遮罩", None)
+        # Get seam data
+        original_height, raw_width = seam["orig_px"]
+        crop_top_edge, crop_bottom, crop_left_side, crop_right = seam["crop_area"]
+        target_height, target_width = seam["target_size"]
+        scale_ratio_width = seam["scale_ratio_width"]
+        scale_ratio_height = seam["scale_ratio_height"]
+        final_scale_width = seam.get("final_scale_width", 1.0)
+        final_scale_height = seam.get("final_scale_height", 1.0)
+        output_size_mode = seam.get("output_size_mode", "orig_px")
+        raw_image = seam["original_image"]
+        mask_fill = seam.get("mask_fill", False)
+        mask_white_region_w = seam.get("mask_white_area_width", 0)
+        mask_white_region_h = seam.get("mask_white_area_height", 0)
+        fill_info = seam.get("fill_info", None)
+        unscaled_crop_mask = seam.get("unscaled_crop_mask", None)
 
-        # 使用填充后的遮罩（如果存在且开启了遮罩填充），否则使用原始遮罩
-        if 遮罩填充 and "填充后遮罩" in 接缝:
-            原始遮罩 = 接缝["填充后遮罩"]
+        # Use filled mask (if exists and mask filling is enabled), otherwise use original mask
+        if mask_fill and "mask_after_fill" in seam:
+            original_mask = seam["mask_after_fill"]
         else:
-            原始遮罩 = 接缝["原始遮罩"]
+            original_mask = seam["original_mask"]
 
-        # 将百分比转换为像素值
-        遮罩扩展 = self.计算百分比像素值(遮罩扩展百分比, 遮罩白色区域宽, 遮罩白色区域高)
-        遮罩羽化 = self.计算百分比像素值(遮罩羽化百分比, 遮罩白色区域宽, 遮罩白色区域高)
+        # Convert percentage to pixel value
+        mask_expand = self.calculate_pct_pixel_value(mask_expand_pct, mask_white_region_w, mask_white_region_h)
+        mask_feather = self.calculate_pct_pixel_value(mask_feather_pct, mask_white_region_w, mask_white_region_h)
 
-        # 获取背景图像
-        if 背景图像_rgb is not None:
-            # 检查背景图像尺寸是否匹配
-            背景高, 背景宽 = 背景图像_rgb.shape[1:3]
-            if 背景高 != 原始高 or 背景宽 != 原始宽:
-                raise ValueError(f"背景图像尺寸({背景宽}x{背景高})与原始图像尺寸({原始宽}x{原始高})不匹配")
-            背景 = 背景图像_rgb[0].cpu().numpy()
+        # Get background image
+        if bg_img_rgb is not None:
+            # Check if background image size matches
+            bg_height, bg_width = bg_img_rgb.shape[1:3]
+            if bg_height != original_height or bg_width != raw_width:
+                raise ValueError(f"Background image size ({bg_width}x{bg_height}) does not match original image size ({raw_width}x{original_height})")
+            background = bg_img_rgb[0].cpu().numpy()
         else:
-            # 使用接缝中的原始图像作为背景，也需要转换为RGB
-            原始图像_rgb = self.image_to_rgb(原始图像)[0]
-            背景 = 原始图像_rgb[0].cpu().numpy()
+            # Use original image from seam as background, also needs conversion to RGB
+            raw_image_rgb = self.image_to_rgb(raw_image)[0]
+            background = raw_image_rgb[0].cpu().numpy()
 
-        # 转换裁剪图像为numpy
-        裁剪_np = 裁剪图像_rgb[0].cpu().numpy()
-        处理高, 处理宽 = 裁剪_np.shape[:2]
+        # Convert cropped image to numpy
+        crop_np = crop_image_rgb[0].cpu().numpy()
+        process_height, process_width = crop_np.shape[:2]
 
-        强制匹配尺寸 = True  # 硬编码为True
-        if 强制匹配尺寸 and (处理高 != 目标高 or 处理宽 != 目标宽):
-            pil裁剪 = Image.fromarray((裁剪_np * 255).astype(np.uint8))
-            pil裁剪 = pil裁剪.resize((目标宽, 目标高), Image.LANCZOS)
-            裁剪_np = np.array(pil裁剪).astype(np.float32) / 255.0
-            处理高, 处理宽 = 裁剪_np.shape[:2]
+        force_match_size = True  # Hardcoded to True
+        if force_match_size and (process_height != target_height or process_width != target_width):
+            pil_crop = Image.fromarray((crop_np * 255).astype(np.uint8))
+            pil_crop = pil_crop.resize((target_width, target_height), Image.LANCZOS)
+            crop_np = np.array(pil_crop).astype(np.float32) / 255.0
+            process_height, process_width = crop_np.shape[:2]
 
 
-        # 检查尺寸是否匹配（如果强制匹配后仍不匹配，则使用原始逻辑）
-        if 处理高 != 目标高 or 处理宽 != 目标宽:
-            # 如果不匹配，先缩放到目标尺寸
-            pil裁剪 = Image.fromarray((裁剪_np * 255).astype(np.uint8))
-            pil裁剪 = pil裁剪.resize((目标宽, 目标高), Image.LANCZOS)
-            裁剪_np = np.array(pil裁剪).astype(np.float32) / 255.0
+        # Check if sizes match (if still mismatch after forced match, use original logic)
+        if process_height != target_height or process_width != target_width:
+            # If not matching, scale to target size first
+            pil_crop = Image.fromarray((crop_np * 255).astype(np.uint8))
+            pil_crop = pil_crop.resize((target_width, target_height), Image.LANCZOS)
+            crop_np = np.array(pil_crop).astype(np.float32) / 255.0
 
-        # 计算原始裁剪区域的尺寸
-        原始裁剪高 = 裁剪底部 - 裁剪顶部
-        原始裁剪宽 = 裁剪右侧 - 裁剪左侧
+        # Calculate size of original crop region
+        original_crop_height = crop_bottom - crop_top_edge
+        original_crop_width = crop_right - crop_left_side
 
-        # 对于自定义宽高模式，需要先恢复到扩展后的尺寸
-        if 输出尺寸模式 == "自定义宽高":
-            # 如果有填充信息，先去除填充
-            if 填充信息 is not None:
-                左填充, 上填充, 缩放宽, 缩放高, 目标宽, 目标高 = 填充信息
-                # 从处理后的图像中提取有效区域（去除填充）
-                有效区域 = 裁剪_np[上填充:上填充+缩放高, 左填充:左填充+缩放宽]
-                裁剪_np = 有效区域
-                处理高, 处理宽 = 裁剪_np.shape[:2]
+        # For custom width/height mode, need to restore to expanded size first
+        if output_size_mode == "custom_w_h":
+            # If padding info exists, remove padding first
+            if fill_info is not None:
+                left_padding, top_padding, scale_width, scale_height, target_width, target_height = fill_info
+                # Extract valid region from processed image (remove padding)
+                valid_region = crop_np[top_padding:top_padding+scale_height, left_padding:left_padding+scale_width]
+                crop_np = valid_region
+                process_height, process_width = crop_np.shape[:2]
 
-            # 缩放到原始裁剪尺寸
-            pil裁剪 = Image.fromarray((裁剪_np * 255).astype(np.uint8))
-            恢复后_pil = pil裁剪.resize((原始裁剪宽, 原始裁剪高), Image.LANCZOS)
-            恢复后_np = np.array(恢复后_pil).astype(np.float32) / 255.0
+            # Scale to original crop size
+            pil_crop = Image.fromarray((crop_np * 255).astype(np.uint8))
+            restored_pil = pil_crop.resize((original_crop_width, original_crop_height), Image.LANCZOS)
+            restored_np = np.array(restored_pil).astype(np.float32) / 255.0
         else:
-            # 其他模式直接缩放到原始裁剪尺寸
-            pil裁剪 = Image.fromarray((裁剪_np * 255).astype(np.uint8))
-            恢复后_pil = pil裁剪.resize((原始裁剪宽, 原始裁剪高), Image.LANCZOS)
-            恢复后_np = np.array(恢复后_pil).astype(np.float32) / 255.0
+            # Other modes directly scale to original crop size
+            pil_crop = Image.fromarray((crop_np * 255).astype(np.uint8))
+            restored_pil = pil_crop.resize((original_crop_width, original_crop_height), Image.LANCZOS)
+            restored_np = np.array(restored_pil).astype(np.float32) / 255.0
 
-        # 关键修改：优先使用传入的裁剪遮罩，如果存在且不是全黑
-        if 裁剪遮罩 is not None and not self.检查遮罩是否全黑(裁剪遮罩[0].cpu().numpy()):
-            # 使用传入的裁剪遮罩，先恢复到原始位置
-            恢复遮罩_np = self.恢复遮罩到原始位置(裁剪遮罩, 接缝)
+        # Key modification: prioritize using passed-in crop mask if exists and not all black
+        if crop_mask is not None and not self.check_mask_all_black(crop_mask[0].cpu().numpy()):
+            # Use the passed-in crop mask, restore to original position first
+            restore_mask_np = self.restore_mask_to_original_pos(crop_mask, seam)
         else:
-            # 使用未缩放的裁剪遮罩来计算遮罩位置
-            if 未缩放裁剪遮罩 is not None:
-                # 将未缩放的裁剪遮罩缩放到原始裁剪尺寸
-                未缩放遮罩_np = np.array(未缩放裁剪遮罩).astype(np.float32) / 255.0
-                恢复遮罩_np = self.缩放浮点遮罩(未缩放遮罩_np, 原始裁剪宽, 原始裁剪高)
+            # Use unscaled crop mask to calculate mask position
+            if unscaled_crop_mask is not None:
+                # Scale unscaled crop mask to original crop size
+                unscaled_mask_np = np.array(unscaled_crop_mask).astype(np.float32) / 255.0
+                restore_mask_np = self.scale_float_mask(unscaled_mask_np, original_crop_width, original_crop_height)
             else:
-                # 如果没有保存未缩放的裁剪遮罩，使用原始方法
-                # 获取原始遮罩的对应区域
-                原始遮罩_np = 原始遮罩[0].cpu().numpy()
+                # If unscaled crop mask not saved, use original method
+                # Get corresponding region of original mask
+                original_mask_np = original_mask[0].cpu().numpy()
 
-                # 计算遮罩在原始图像中的有效区域
-                遮罩顶部 = max(0, 裁剪顶部)
-                遮罩底部 = min(原始高, 裁剪底部)
-                遮罩左侧 = max(0, 裁剪左侧)
-                遮罩右侧 = min(原始宽, 裁剪右侧)
+                # Calculate the valid area of the mask in the original image
+                mask_top = max(0, crop_top_edge)
+                mask_bottom = min(original_height, crop_bottom)
+                mask_left = max(0, crop_left_side)
+                mask_right = min(raw_width, crop_right)
 
-                遮罩区域 = 原始遮罩_np[遮罩顶部:遮罩底部, 遮罩左侧:遮罩右侧]
+                mask_region = original_mask_np[mask_top:mask_bottom, mask_left:mask_right]
 
-                # 缩放遮罩到恢复后的尺寸
-                if 遮罩区域.size > 0:
-                    恢复遮罩_np = self.缩放浮点遮罩(遮罩区域, 原始裁剪宽, 原始裁剪高)
+                # Scale mask to restored size
+                if mask_region.size > 0:
+                    restore_mask_np = self.scale_float_mask(mask_region, original_crop_width, original_crop_height)
                 else:
-                    恢复遮罩_np = np.zeros((原始裁剪高, 原始裁剪宽), dtype=np.float32)
+                    restore_mask_np = np.zeros((original_crop_height, original_crop_width), dtype=np.float32)
 
-        # 只在画布内计算羽化，画布外的黑色填充不应使贴边遮罩变灰。
-        有效左 = max(0, -裁剪左侧)
-        有效上 = max(0, -裁剪顶部)
-        有效右 = min(原始裁剪宽, 原始宽 - 裁剪左侧)
-        有效下 = min(原始裁剪高, 原始高 - 裁剪顶部)
-        羽化遮罩 = np.zeros_like(恢复遮罩_np, dtype=np.float32)
-        if 有效右 > 有效左 and 有效下 > 有效上:
-            有效遮罩 = self.创建羽化遮罩(
-                恢复遮罩_np[有效上:有效下, 有效左:有效右], 遮罩扩展, 遮罩羽化
+        # Only calculate feathering within the canvas; black fill outside the canvas should not make the edge mask gray.
+        valid_left = max(0, -crop_left_side)
+        valid_top = max(0, -crop_top_edge)
+        valid_right = min(original_crop_width, raw_width - crop_left_side)
+        valid_bottom = min(original_crop_height, original_height - crop_top_edge)
+        feather_mask = np.zeros_like(restore_mask_np, dtype=np.float32)
+        if valid_right > valid_left and valid_bottom > valid_top:
+            valid_mask = self.create_feathered_mask(
+                restore_mask_np[valid_top:valid_bottom, valid_left:valid_right], mask_expand, mask_feather
             )
-            # 贴回区域之外没有处理后的图像可融合；在这些人工边界内
-            # 平滑降至0。与原图画布重合的边则无需额外淡出。
-            if 遮罩羽化 > 0:
-                for 轴, 低端, 高端 in (
-                    (0, 裁剪顶部 > 0, 裁剪底部 < 原始高),
-                    (1, 裁剪左侧 > 0, 裁剪右侧 < 原始宽),
+            # Outside the pasted area, there is no processed image to blend; within these artificial boundaries
+            # Smoothly decrease to 0. Edges coinciding with the original painting canvas do not need additional fading.
+            if mask_feather > 0:
+                for axis, low_end, high_end in (
+                    (0, crop_top_edge > 0, crop_bottom < original_height),
+                    (1, crop_left_side > 0, crop_right < raw_width),
                 ):
-                    长度 = 有效遮罩.shape[轴]
-                    位置 = np.arange(长度, dtype=np.float32)
-                    权重 = np.ones(长度, dtype=np.float32)
-                    if 低端:
-                        权重 = np.minimum(权重, 位置 / 遮罩羽化)
-                    if 高端:
-                        权重 = np.minimum(权重, (长度 - 1 - 位置) / 遮罩羽化)
-                    权重 = np.clip(权重, 0.0, 1.0)
-                    权重 = 权重**3 * (权重 * (权重 * 6.0 - 15.0) + 10.0)
-                    有效遮罩 *= 权重[:, None] if 轴 == 0 else 权重[None, :]
-            羽化遮罩[有效上:有效下, 有效左:有效右] = 有效遮罩
+                    length = valid_mask.shape[axis]
+                    position = np.arange(length, dtype=np.float32)
+                    weight = np.ones(length, dtype=np.float32)
+                    if low_end:
+                        weight = np.minimum(weight, position / mask_feather)
+                    if high_end:
+                        weight = np.minimum(weight, (length - 1 - position) / mask_feather)
+                    weight = np.clip(weight, 0.0, 1.0)
+                    weight = weight**3 * (weight * (weight * 6.0 - 15.0) + 10.0)
+                    valid_mask *= weight[:, None] if axis == 0 else weight[None, :]
+            feather_mask[valid_top:valid_bottom, valid_left:valid_right] = valid_mask
 
-        # 确保遮罩是3通道的
-        if 恢复后_np.ndim == 3:
-            遮罩3d = np.stack([羽化遮罩, 羽化遮罩, 羽化遮罩], axis=-1)
+        # Ensure mask is 3-channel
+        if restored_np.ndim == 3:
+            mask_3d = np.stack([feather_mask, feather_mask, feather_mask], axis=-1)
         else:
-            遮罩3d = 羽化遮罩
+            mask_3d = feather_mask
 
-        # 将裁剪图像融合到背景中
-        结果 = 背景.copy()
+        # Blend cropped image into background
+        result = background.copy()
 
-        # 计算粘贴位置（只粘贴在原始图像内的部分）
-        粘贴x = max(0, 裁剪左侧)
-        粘贴y = max(0, 裁剪顶部)
+        # Calculate the paste position (only paste the part within the original image)
+        paste_x = max(0, crop_left_side)
+        paste_y = max(0, crop_top_edge)
 
-        # 计算在恢复图像中对应的区域
-        源x偏移 = max(0, -裁剪左侧)
-        源y偏移 = max(0, -裁剪顶部)
-        源宽 = min(原始裁剪宽 - 源x偏移, 原始宽 - 粘贴x)
-        源高 = min(原始裁剪高 - 源y偏移, 原始高 - 粘贴y)
+        # Calculate corresponding region in restored image
+        source_x_offset = max(0, -crop_left_side)
+        source_y_offset = max(0, -crop_top_edge)
+        source_width = min(original_crop_width - source_x_offset, raw_width - paste_x)
+        source_height = min(original_crop_height - source_y_offset, original_height - paste_y)
 
-        if 源宽 > 0 and 源高 > 0:
-            # 提取要粘贴的区域
-            粘贴区域 = 结果[粘贴y:粘贴y+源高, 粘贴x:粘贴x+源宽]
+        if source_width > 0 and source_height > 0:
+            # Extract area to paste
+            paste_area = result[paste_y:paste_y+source_height, paste_x:paste_x+source_width]
 
-            # 提取对应的恢复图像区域
-            恢复区域 = 恢复后_np[源y偏移:源y偏移+源高, 源x偏移:源x偏移+源宽]
+            # Extract corresponding restored image area
+            restore_region = restored_np[source_y_offset:source_y_offset+source_height, source_x_offset:source_x_offset+source_width]
 
-            if 颜色还原强度 > 0:
-                # 始终参考原图同位置区域，传入的替换背景不参与校色估计。
-                参考区域 = 原始图像[0, 粘贴y:粘贴y+源高, 粘贴x:粘贴x+源宽, :3].cpu().numpy()
-                恢复区域 = self.匹配裁剪颜色(恢复区域, 参考区域, 颜色还原强度)
+            if color_restore_intensity > 0:
+                # Always reference the same position area in the original image; the passed replacement background does not participate in color estimation.
+                reference_area = raw_image[0, paste_y:paste_y+source_height, paste_x:paste_x+source_width, :3].cpu().numpy()
+                restore_region = self.match_crop_color(restore_region, reference_area, color_restore_intensity)
 
-            # 提取对应的遮罩区域
-            遮罩区域 = 遮罩3d[源y偏移:源y偏移+源高, 源x偏移:源x偏移+源宽]
+            # Extract corresponding mask area
+            mask_region = mask_3d[source_y_offset:source_y_offset+source_height, source_x_offset:source_x_offset+source_width]
 
-            # 使用遮罩进行融合
-            融合区域 = 粘贴区域 * (1 - 遮罩区域) + 恢复区域 * 遮罩区域
-            if 遮罩羽化 > 0:
-                # PreviewImage/SaveImage直接截断到uint8，极小的高斯尾部也会
-                # 让整圈像素少一级灰度。在混合区加入不足1/255的确定性抖动，
-                # 分散量化台阶；限制在两张源图之间，避免产生亮边或改变底图。
-                横坐标 = np.arange(粘贴x, 粘贴x + 源宽, dtype=np.float64)[None, :]
-                for 行起点 in range(0, 源高, 128):
-                    行终点 = min(行起点 + 128, 源高)
-                    当前遮罩 = 遮罩区域[行起点:行终点]
-                    过渡区域 = (当前遮罩 > 0.0) & (当前遮罩 < 1.0)
-                    if not np.any(过渡区域):
+            # Use mask for blending
+            fusion_region = paste_area * (1 - mask_region) + restore_region * mask_region
+            if mask_feather > 0:
+                # PreviewImage/SaveImage truncates directly to uint8, even very small Gaussian tails will
+                # Reduce one level of grayscale for the entire circle. Add deterministic dithering of less than 1/255 in the blending area,
+                # Disperse quantization steps; limit between two source images to avoid bright edges or changing base map.
+                x_coordinate = np.arange(paste_x, paste_x + source_width, dtype=np.float64)[None, :]
+                for row_start in range(0, source_height, 128):
+                    row_end = min(row_start + 128, source_height)
+                    current_mask = mask_region[row_start:row_end]
+                    transition_region = (current_mask > 0.0) & (current_mask < 1.0)
+                    if not np.any(transition_region):
                         continue
-                    纵坐标 = np.arange(粘贴y + 行起点, 粘贴y + 行终点, dtype=np.float64)[:, None]
-                    抖动 = np.mod(52.9829189 * np.mod(横坐标 * 0.06711056 + 纵坐标 * 0.00583715, 1.0), 1.0)
-                    当前融合 = 融合区域[行起点:行终点]
-                    上限 = np.maximum(粘贴区域[行起点:行终点], 恢复区域[行起点:行终点])
-                    np.minimum(当前融合 + (抖动 / 255.0).astype(np.float32)[..., None], 上限,
-                               out=当前融合, where=过渡区域)
-            结果[粘贴y:粘贴y+源高, 粘贴x:粘贴x+源宽] = 融合区域
+                    y_coord = np.arange(paste_y + row_start, paste_y + row_end, dtype=np.float64)[:, None]
+                    dither = np.mod(52.9829189 * np.mod(x_coordinate * 0.06711056 + y_coord * 0.00583715, 1.0), 1.0)
+                    current_blend = fusion_region[row_start:row_end]
+                    upper_limit = np.maximum(paste_area[row_start:row_end], restore_region[row_start:row_end])
+                    np.minimum(current_blend + (dither / 255.0).astype(np.float32)[..., None], upper_limit,
+                               out=current_blend, where=transition_region)
+            result[paste_y:paste_y+source_height, paste_x:paste_x+source_width] = fusion_region
 
-        # 转换回tensor
-        结果_tensor = torch.from_numpy(结果)[None, ...]
+        # Back to tensor
+        result_tensor = torch.from_numpy(result)[None, ...]
 
-        return (结果_tensor,)
+        return (result_tensor,)
 
 
-# 注册节点
+# Register node
 NODE_CLASS_MAPPINGS = {
-    "GH_MaskCropV2": 孤海_遮罩裁剪V2,
-    "GH_CropRestore": 孤海_裁剪恢复
+    "GH_MaskCropV2": guhai_mask_crop_v2,
+    "GH_CropRestore": guhai_crop_restore
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GH_MaskCropV2": "孤海-遮罩裁剪V2",
-    "GH_CropRestore": "孤海-裁剪恢复"
+    "GH_MaskCropV2": "Goohai - Mask Crop V2",
+    "GH_CropRestore": "Goohai - Crop Restore"
 }

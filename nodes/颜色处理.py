@@ -6,30 +6,30 @@ from PIL import Image, ImageDraw
 import comfy.utils
 
 class ColorConverterGuhai:
-    """颜色转换节点 - 孤海"""
+    """Color Conversion Node - Goohai"""
     
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "色值": ("STRING", {
+                "color_value": ("STRING", {
                     "default": "#FFFFFF",
                     "multiline": False
                 }),
-                "转换后": (["#HEX", "HEX", "RGB", "HSL"], {
+                "after_conversion": (["#HEX", "HEX", "RGB", "HSL"], {
                     "default": "#HEX"
                 }),
             }
         }
     
     RETURN_TYPES = ("STRING", "GHCOLOR")
-    RETURN_NAMES = ("字符串", "颜色控件")
+    RETURN_NAMES = ("string", "Color Control")
     FUNCTION = "convert_color"
-    CATEGORY = "💧孤海工具箱/颜色"
+    CATEGORY = "💧 Goohai Toolbox/Color"
     OUTPUT_NODE = False
 
     def normalize_symbols(self, text):
-        """将全角符号转换为半角符号"""
+        """Convert full-width symbols to half-width symbols"""
         text = text.replace('，', ',')
         text = text.replace('（', '(')
         text = text.replace('）', ')')
@@ -37,7 +37,7 @@ class ColorConverterGuhai:
         return text
 
     def parse_color(self, color_str):
-        """解析多种格式的颜色值"""
+        """Parse Color Values from Multiple Formats"""
         color_str = str(color_str).strip().lower()
         color_str = self.normalize_symbols(color_str)
         color_str = re.sub(r'\s+', '', color_str)
@@ -78,7 +78,7 @@ class ColorConverterGuhai:
         return (1.0, 1.0, 1.0)
     
     def hex_to_rgb(self, hex_code):
-        """十六进制转RGB(0-1范围)"""
+        """Hex to RGB (0-1 range)"""
         hex_code = hex_code.lstrip('#')
         if len(hex_code) == 3:
             hex_code = ''.join([c*2 for c in hex_code])
@@ -88,7 +88,7 @@ class ColorConverterGuhai:
         return (r, g, b)
     
     def rgb_to_hex(self, r, g, b, with_hash=True):
-        """RGB(0-1范围)转十六进制"""
+        """RGB(0-1 range) to Hexadecimal"""
         r_int = int(min(max(r * 255, 0), 255))
         g_int = int(min(max(g * 255, 0), 255))
         b_int = int(min(max(b * 255, 0), 255))
@@ -96,7 +96,7 @@ class ColorConverterGuhai:
         return f"#{hex_code}" if with_hash else hex_code
     
     def rgb_to_hsl_normalized(self, r, g, b):
-        """RGB(0-1范围)转HSL(0-360, 0-100%, 0-100%)"""
+        """RGB(0-1 range) to HSL(0-360, 0-100%, 0-100%)"""
         h, l_val, s = colorsys.rgb_to_hls(r, g, b)
         h = (h * 360) % 360
         s = s * 100
@@ -104,24 +104,24 @@ class ColorConverterGuhai:
         return h, s, l_val
     
     def hsl_to_rgb_normalized(self, h, s, l_val):
-        """HSL(0-1范围)转RGB(0-1范围)"""
+        """HSL(0-1 range) to RGB(0-1 range)"""
         r, g, b = colorsys.hls_to_rgb(h, l_val, s)
         return (r, g, b)
     
-    def convert_color(self, 色值, 转换后):
-        """转换颜色格式"""
-        rgb_normalized = self.parse_color(色值)
+    def convert_color(self, color_value, converted):
+        """Convert Color Format"""
+        rgb_normalized = self.parse_color(color_value)
         
-        if 转换后 == "#HEX":
+        if converted == "#HEX":
             result_str = self.rgb_to_hex(*rgb_normalized, with_hash=True)
-        elif 转换后 == "HEX":
+        elif converted == "HEX":
             result_str = self.rgb_to_hex(*rgb_normalized, with_hash=False)
-        elif 转换后 == "RGB":
+        elif converted == "RGB":
             r = int(rgb_normalized[0] * 255)
             g = int(rgb_normalized[1] * 255)
             b = int(rgb_normalized[2] * 255)
             result_str = f"{r},{g},{b}"
-        elif 转换后 == "HSL":
+        elif converted == "HSL":
             h, s, l_val = self.rgb_to_hsl_normalized(*rgb_normalized)
             result_str = f"{int(round(h))},{int(round(s))}%,{int(round(l_val))}%"
         else:
@@ -132,9 +132,9 @@ class ColorConverterGuhai:
         return (result_str, color_control)
 
 
-class 取色器_孤海:
+class color_picker_guhai:
     """
-    取色器节点，支持多种颜色格式输出
+    Color picker node, supports multiple color format outputs
     """
     
     def __init__(self):
@@ -145,18 +145,18 @@ class 取色器_孤海:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "颜色": ("GHCOLOR", {"default": "#213d50"}),
-                "模式": (["HEX", "RGB", "HSL"], {"default": "HEX"}),
+                "color": ("GHCOLOR", {"default": "#213d50"}),
+                "mode": (["HEX", "RGB", "HSL"], {"default": "HEX"}),
             },
         }
     
     RETURN_TYPES = ("GHCOLOR", "STRING")
-    RETURN_NAMES = ("颜色控件", "字符串")
-    FUNCTION = "获取颜色"
-    CATEGORY = "💧孤海工具箱/颜色"
+    RETURN_NAMES = ("Color Control", "string")
+    FUNCTION = "Get color"
+    CATEGORY = "💧 Goohai Toolbox/Color"
     
-    def 十六进制转rgb(self, hex_color):
-        """将十六进制颜色转换为RGB"""
+    def hex_to_rgb(self, hex_color):
+        """Convert hex color to RGB"""
         hex_color = hex_color.lstrip('#')
         if len(hex_color) == 3:
             hex_color = ''.join([c*2 for c in hex_color])
@@ -167,8 +167,8 @@ class 取色器_孤海:
         
         return r, g, b
     
-    def rgb转hsl(self, r, g, b):
-        """将RGB颜色转换为HSL"""
+    def rgb_to_hsl(self, r, g, b):
+        """Convert RGB color to HSL"""
         r_norm = r / 255.0
         g_norm = g / 255.0
         b_norm = b / 255.0
@@ -181,52 +181,52 @@ class 取色器_孤海:
         
         return h, s, l
     
-    def 获取颜色(self, 颜色, 模式):
+    def get_color(self, color, mode):
         """
-        根据输入的颜色和模式，输出对应的颜色值和字符串
+        Output corresponding color value and string based on input color and mode
         """
-        颜色 = 颜色.strip().lower()
+        color = color.strip().lower()
         
-        if not re.match(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$', 颜色):
-            颜色 = "#213d50"
+        if not re.match(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$', color):
+            color = "#213d50"
         
-        if 模式 == "HEX":
-            颜色字符串 = 颜色.upper()
+        if mode == "HEX":
+            color_string = color.upper()
         
-        elif 模式 == "RGB":
-            r, g, b = self.十六进制转rgb(颜色)
-            颜色字符串 = f"{r}, {g}, {b}"
+        elif mode == "RGB":
+            r, g, b = self.hex_to_rgb(color)
+            color_string = f"{r}, {g}, {b}"
         
-        elif 模式 == "HSL":
-            r, g, b = self.十六进制转rgb(颜色)
-            h, s, l = self.rgb转hsl(r, g, b)
-            颜色字符串 = f"{h}, {s}%, {l}%"
+        elif mode == "HSL":
+            r, g, b = self.hex_to_rgb(color)
+            h, s, l = self.rgb_to_hsl(r, g, b)
+            color_string = f"{h}, {s}%, {l}%"
         
         else:
-            颜色字符串 = 颜色.upper()
+            color_string = color.upper()
         
-        self.color_cache = 颜色
-        self.string_cache = 颜色字符串
+        self.color_cache = color
+        self.string_cache = color_string
         
-        return (颜色, 颜色字符串)
+        return (color, color_string)
     
     @classmethod
-    def VALIDATE_INPUTS(cls, 颜色, 模式):
+    def VALIDATE_INPUTS(cls, color, mode):
         """
-        验证输入值
+        validate_input_value
         """
-        if not 颜色:
+        if not color:
             return True
             
-        颜色 = 颜色.strip().lower()
+        color = color.strip().lower()
         
-        if re.match(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$', 颜色):
+        if re.match(r'^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$', color):
             return True
         
-        return "颜色格式无效，请使用十六进制格式（例如：#FF0000 或 #F00）"
+        return "Invalid color format, please use hexadecimal format (e.g.: #FF0000 or #F00)"
 
 
-class 孤海取色器:
+class guhai_color_picker:
     """
     孤海-取色器节点 - 输出颜色模式和颜色值
     """
@@ -235,26 +235,26 @@ class 孤海取色器:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "模式": (["纯色", "上下渐变", "中心渐变"], {"default": "纯色"}),
-                "主色": ("GHCOLOR", {"default": "#213d50"}),
-                "辅色": ("GHCOLOR", {"default": "#402633"})
+                "mode": (["solid", "top_bottom_gradient", "center_gradient"], {"default": "solid"}),
+                "dominant_color": ("GHCOLOR", {"default": "#213d50"}),
+                "secondary_color": ("GHCOLOR", {"default": "#402633"})
             }
         }
     
     RETURN_TYPES = ("STRING", "STRING", "STRING")
-    RETURN_NAMES = ("模式", "主色", "辅色")
-    FUNCTION = "取色"
-    CATEGORY = "💧孤海工具箱/颜色"
+    RETURN_NAMES = ("mode", "dominant_color", "secondary_color")
+    FUNCTION = "Pick color"
+    CATEGORY = "💧 Goohai Toolbox/Color"
     
-    def 取色(self, 模式, 主色, 辅色):
-        主色 = 孤海取色器.标准化颜色(主色)
-        辅色 = 孤海取色器.标准化颜色(辅色)
+    def color_pick(self, mode, main_color, secondary_color):
+        main_color = guhai_color_picker.normalized_color(main_color)
+        secondary_color = guhai_color_picker.normalized_color(secondary_color)
         
-        return (模式, 主色, 辅色)
+        return (mode, main_color, secondary_color)
     
     @staticmethod
-    def 标准化颜色(color):
-        """确保颜色格式为#RRGGBB"""
+    def normalized_color(color):
+        """Ensure Color Format is #RRGGBB"""
         if isinstance(color, tuple):
             return f"#{color[0]:02x}{color[1]:02x}{color[2]:02x}"
         
@@ -269,55 +269,55 @@ class 孤海取色器:
         return color[:7]
 
 
-class 孤海自定义颜色:
+class guhai_custom_color:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "宽度": ("INT", {"default": 512, "min": 1, "max": 8192}),
-                "高度": ("INT", {"default": 512, "min": 1, "max": 8192}),
-                "模式": (["纯色", "上下渐变", "中心渐变"], {"default": "纯色"}),
-                "颜色1": ("GHCOLOR", {"default": "#364254"}),
-                "颜色2": ("GHCOLOR", {"default": "#4C3843"}),
-                "缩放": ("INT", {"default": 100, "min": 0, "max": 300, "step": 1}),
-                "颗粒": ("INT", {"default": 0, "min": 0, "max": 100, "step": 1}),
+                "width": ("INT", {"default": 512, "min": 1, "max": 8192}),
+                "height": ("INT", {"default": 512, "min": 1, "max": 8192}),
+                "mode": (["solid", "top_bottom_gradient", "center_gradient"], {"default": "solid"}),
+                "color_1": ("GHCOLOR", {"default": "#364254"}),
+                "color_2": ("GHCOLOR", {"default": "#4C3843"}),
+                "scale": ("INT", {"default": 100, "min": 0, "max": 300, "step": 1}),
+                "grain": ("INT", {"default": 0, "min": 0, "max": 100, "step": 1}),
             },
         }
 
     RETURN_TYPES = ("IMAGE",)
-    FUNCTION = "生成颜色"
-    CATEGORY = "💧孤海工具箱/颜色"
+    FUNCTION = "Generate Color"
+    CATEGORY = "💧 Goohai Toolbox/Color"
 
-    def 生成颜色(self, 宽度, 高度, 模式, 颜色1, 颜色2, 缩放, 颗粒):
+    def generate_color(self, width, height, mode, color1, color2, scale, grain):
         def hex_to_rgb(hex_color):
             return tuple(int(hex_color.lstrip('#')[i:i+2], 16) for i in (0, 2, 4))
 
-        color1 = hex_to_rgb(颜色1)
-        color2 = hex_to_rgb(颜色2)
+        color1 = hex_to_rgb(color1)
+        color2 = hex_to_rgb(color2)
 
-        image = Image.new("RGB", (宽度, 高度))
+        image = Image.new("RGB", (width, height))
         draw = ImageDraw.Draw(image)
 
-        scale_factor = 缩放 / 100.0
+        scale_factor = scale / 100.0
 
-        if 模式 == "纯色":
-            draw.rectangle([(0,0), (宽度, 高度)], fill=color1)
-        elif 模式 == "上下渐变":
-            for y in range(高度):
-                ratio = y / 高度
+        if mode == "solid":
+            draw.rectangle([(0,0), (width, height)], fill=color1)
+        elif mode == "top_bottom_gradient":
+            for y in range(height):
+                ratio = y / height
                 adjusted_ratio = (ratio * scale_factor) if scale_factor != 0 else ratio
                 r = int(color1[0] + (color2[0] - color1[0]) * adjusted_ratio)
                 g = int(color1[1] + (color2[1] - color1[1]) * adjusted_ratio)
                 b = int(color1[2] + (color2[2] - color1[2]) * adjusted_ratio)
-                draw.line([(0, y), (宽度, y)], fill=(r, g, b))
-        elif 模式 == "中心渐变":
-            center_x = 宽度 // 2
-            center_y = 高度 // 2
-            max_radius = ((宽度**2 + 高度**2)**0.5) / 2
+                draw.line([(0, y), (width, y)], fill=(r, g, b))
+        elif mode == "center_gradient":
+            center_x = width // 2
+            center_y = height // 2
+            max_radius = ((width**2 + height**2)**0.5) / 2
             current_radius = max_radius * scale_factor
 
-            for y in range(高度):
-                for x in range(宽度):
+            for y in range(height):
+                for x in range(width):
                     distance = ((x - center_x)**2 + (y - center_y)**2)**0.5
                     ratio = min(distance / current_radius, 1.0) if current_radius != 0 else 1.0
                     r = int(color2[0] + (color1[0] - color2[0]) * ratio)
@@ -327,9 +327,9 @@ class 孤海自定义颜色:
 
         image_np = np.array(image).astype(np.float32) / 255.0
 
-        if 颗粒 > 0:
-            strength = 颗粒 / 100.0 * 0.15
-            noise = np.random.normal(scale=strength, size=(高度, 宽度, 1))
+        if grain > 0:
+            strength = grain / 100.0 * 0.15
+            noise = np.random.normal(scale=strength, size=(height, width, 1))
             noise_rgb = np.repeat(noise, 3, axis=2)
             image_np = np.clip(image_np + noise_rgb, 0, 1)
 
@@ -340,14 +340,14 @@ class 孤海自定义颜色:
 
 NODE_CLASS_MAPPINGS = {
     "ColorConverterGuhai": ColorConverterGuhai,
-    "取色器_孤海": 取色器_孤海,
-    "孤海-取色器": 孤海取色器,
-    "孤海-自定义颜色": 孤海自定义颜色
+    "取色器_孤海": color_picker_guhai,
+    "孤海-取色器": guhai_color_picker,
+    "孤海-自定义颜色": guhai_custom_color
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "ColorConverterGuhai": "颜色转换 孤海",
-    "取色器_孤海": "孤海🎨 取色器",
-    "孤海-取色器": "孤海 取色器（双）",
-    "孤海-自定义颜色": "孤海-自定义颜色"
+    "ColorConverterGuhai": "Color Conversion Goohai",
+    "取色器_孤海": "Goohai 🎨 Color Picker",
+    "孤海-取色器": "Goohai Color Picker (Dual)",
+    "孤海-自定义颜色": "Goohai - custom color"
 }

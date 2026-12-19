@@ -308,7 +308,7 @@ function canvasToObjectUrl(canvas, type = "image/jpeg", quality = 0.88) {
 }
 
 async function inflateBytes(bytes) {
-    if (typeof DecompressionStream !== "function") throw new Error("当前浏览器不支持颜色层解码");
+    if (typeof DecompressionStream !== "function") throw new Error("Current Browser Does Not Support Color Layer Decoding");
     const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
     return new Uint8Array(await new Response(stream).arrayBuffer());
 }
@@ -702,32 +702,32 @@ class GoohaiMaskEditor {
                 <div class="guhai-mask-output-panel">
                     <div class="guhai-mask-output-row">
                         <div class="guhai-mask-output-segment">
-                            <button class="guhai-mask-output-btn" data-output-mode="original">仅遮罩</button>
-                            <button class="guhai-mask-output-btn" data-output-mode="color">颜色叠加</button>
+                            <button class="guhai-mask-output-btn" data-output-mode="original">Mask Only</button>
+                            <button class="guhai-mask-output-btn" data-output-mode="color">Color Overlay</button>
                         </div>
                     </div>
                     <div class="guhai-mask-output-row guhai-mask-output-color-row">
                         <div class="guhai-mask-output-swatches">
-                            <button class="guhai-mask-output-swatch" data-output-color="white" title="白"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="red" title="红"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="orange" title="橙"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="yellow" title="黄"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="green" title="绿"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="cyan" title="青"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="blue" title="蓝"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="purple" title="紫"></button>
-                            <button class="guhai-mask-output-swatch" data-output-color="gray" title="128 中性灰"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="white" title="white"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="red" title="red"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="orange" title="Orange"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="yellow" title="Yellow"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="green" title="Green"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="cyan" title="Cyan"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="blue" title="blue"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="purple" title="Purple"></button>
+                            <button class="guhai-mask-output-swatch" data-output-color="gray" title="128 Neutral Gray"></button>
                         </div>
                     </div>
                     <div class="guhai-mask-output-row guhai-mask-output-opacity-row">
                         <div class="guhai-mask-output-opacity-head">
-                            <span class="guhai-mask-output-label">透明度</span>
+                            <span class="guhai-mask-output-label">Transparency</span>
                             <span class="guhai-mask-output-value" data-output-opacity-value></span>
                         </div>
                         <input class="guhai-mask-output-range" data-output-opacity type="range" min="0" max="100" step="5" />
                     </div>
                     <label class="guhai-mask-output-check">
-                        <span>自动填充漏洞</span>
+                        <span>Auto-fill Vulnerability</span>
                         <input data-output-fill type="checkbox" />
                         <span class="guhai-mask-output-toggle" aria-hidden="true"></span>
                     </label>
@@ -1751,7 +1751,7 @@ class GoohaiMaskEditor {
             menu.appendChild(button);
         }
         const del = document.createElement("button");
-        del.textContent = "×"; del.title = "删除连续区域";
+        del.textContent = "×"; del.title = "Delete continuous regions";
         del.addEventListener("click", () => { this.modifyColorComponent(rgb, null, point, sourceName); this.closeColorContextMenu(); });
         menu.appendChild(del);
         document.body.appendChild(menu);
@@ -2426,7 +2426,7 @@ function addImageWidgetOption(widget, value) {
 
 function isEmptyImageValue(value) {
     const normalized = String(value ?? "").trim();
-    return !normalized || normalized === "无";
+    return !normalized || normalized === "none";
 }
 
 function keepEmptyLoadImageNodeInteractive(node) {
@@ -2484,7 +2484,7 @@ function restoreLoadImageState(node) {
     const imageWidget = findImageWidget(node);
     if (!imageWidget) return;
     const saved = node.properties?.guhaiImageValue;
-    if (saved && (!imageWidget.value || imageWidget.value === "无")) imageWidget.value = saved;
+    if (saved && (!imageWidget.value || imageWidget.value === "none")) imageWidget.value = saved;
     const transparentWidget = findTransparentWidget(node);
     if (transparentWidget) {
         const hasSavedMode = Object.prototype.hasOwnProperty.call(node.properties || {}, "guhaiPreserveAlpha");
@@ -2708,9 +2708,9 @@ function ensureNodeToolbar(node, nodeRoot = null) {
         toolbar = document.createElement("div");
         toolbar.className = "guhai-nodes2-load-toolbar";
         toolbar.innerHTML = `
-            <button type="button" data-action="upload" title="上传图像">上传</button>
-            <button type="button" data-action="transparent" title="保留透明通道" aria-label="RGBA"></button>
-            <button type="button" data-action="mask" title="遮罩编辑">遮罩</button>
+            <button type="button" data-action="upload" title="Upload Image">Upload</button>
+            <button type="button" data-action="transparent" title="retain_transparent_channel" aria-label="RGBA"></button>
+            <button type="button" data-action="mask" title="Mask Edit">mask</button>
         `;
         toolbar.addEventListener("pointerdown", (event) => {
             event.stopPropagation();
@@ -2755,7 +2755,7 @@ function updateNodeToolbar(node) {
     const transparent = toolbar.querySelector('[data-action="transparent"]');
     if (transparent) {
         // Nodes 2.0's localization layer can translate the RGBA text node into
-        // the boolean widget label (for example "Alpha图像"). Keep the button
+        // the boolean widget label (for example "AlphaImage"). Keep the button
         // text-free and render the fixed label through CSS instead.
         if (transparent.textContent) transparent.textContent = "";
         transparent.classList.toggle("active", transparentOn);
@@ -2797,7 +2797,7 @@ function alignNodes2ImageWidget(nodeRoot) {
     const widgetRoot = nodeRoot.querySelector?.('[data-testid="node-widgets"]');
     if (!widgetRoot) return;
     const label = [...widgetRoot.querySelectorAll("label, span, div")].find((element) =>
-        element.childElementCount === 0 && String(element.textContent || "").trim() === "画布图像"
+        element.childElementCount === 0 && String(element.textContent || "").trim() === "Canvas Image"
     );
     if (!label) return;
     let row = label.parentElement;
@@ -3028,7 +3028,7 @@ function refreshNodes2MaskPreviews(root = document) {
             if (!color) {
                 color = document.createElement("img");
                 color.dataset.guhaiNodes2Color = "true";
-                color.alt = "遮罩颜色叠加预览";
+                color.alt = "Mask Color Overlay Preview";
                 color.draggable = false;
                 color.className = img.className;
                 color.style.zIndex = "2";
@@ -3061,7 +3061,7 @@ function refreshNodes2MaskPreviews(root = document) {
         if (!original) {
             original = document.createElement("img");
             original.dataset.guhaiNodes2Original = "true";
-            original.alt = "遮罩原图预览";
+            original.alt = "Mask Original Preview";
             original.draggable = false;
             original.className = img.className;
             parent.insertBefore(original, img);
@@ -3072,7 +3072,7 @@ function refreshNodes2MaskPreviews(root = document) {
         if (!green) {
             green = document.createElement("img");
             green.dataset.guhaiNodes2Green = "true";
-            green.alt = "遮罩绿色叠加";
+            green.alt = "Mask Green Overlay";
             green.draggable = false;
             green.className = img.className;
             green.style.filter = "brightness(0) saturate(100%) invert(72%) sepia(64%) saturate(550%) hue-rotate(93deg) brightness(92%) contrast(91%)";
@@ -3086,7 +3086,7 @@ function refreshNodes2MaskPreviews(root = document) {
         if (!masked) {
             masked = document.createElement("img");
             masked.dataset.guhaiNodes2Masked = "true";
-            masked.alt = "遮罩透明预览";
+            masked.alt = "Mask Transparent Preview";
             masked.draggable = false;
             masked.className = img.className;
             masked.style.zIndex = "2";
@@ -3450,7 +3450,7 @@ function installFloatingButtons(node) {
     hideBulkyWidgets(node);
 
     // Keep a real node hit area even when the image widget has no preview.
-    // This also prevents an empty "无" selection from collapsing the node.
+    // This also prevents an empty "none" selection from collapsing the node.
     const ensureInteractiveSize = () => keepEmptyLoadImageNodeInteractive(node);
     ensureInteractiveSize();
 
@@ -3669,7 +3669,7 @@ function openEditorForNode(node) {
             const pending = Promise.resolve(saveTask).then(({ value, previewDataUrl, previewTask, outputState }) => {
                 targetNode = currentNode();
                 const targetWidget = findImageWidget(targetNode);
-                if (!targetWidget) throw new Error("加载图像节点已不存在");
+                if (!targetWidget) throw new Error("Loaded image node no longer exists");
                 targetNode.properties ||= {};
                 if (outputState) targetNode.properties.guhaiMaskOutputState = outputState;
                 rebindCrop(targetNode, value);

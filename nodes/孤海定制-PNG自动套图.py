@@ -18,161 +18,161 @@ class GuHaiPNGAutoMask:
     
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "process_images"
-    CATEGORY = "💧孤海工具箱/图像"
-    TITLE = "孤海定制-PNG自动套图"
+    CATEGORY = "💧 Goohai Toolbox/Image"
+    TITLE = "Goohai Custom - PNG Auto Layout"
     
     def process_images(self, template_image, portrait_image):
-        # 扩展像素数
+        # Expand pixel count
         EXPANSION_PIXELS = 2
-        # 最小透明区域像素面积阈值
+        # Minimum transparent area pixel area threshold
         MIN_AREA_THRESHOLD = 50
         
-        # 将输入的tensor转换为PIL图像
-        # 转换模板图(RGBA)
+        # Convert input tensor to PIL image
+        # Convert template image (RGBA)
         template_np = (template_image[0].cpu().numpy() * 255).astype(np.uint8)
         template_pil = Image.fromarray(template_np, mode='RGBA')
         
-        # 转换人像图(RGB转RGBA)
+        # Convert portrait image (RGB to RGBA)
         portrait_np = (portrait_image[0].cpu().numpy() * 255).astype(np.uint8)
         if portrait_np.shape[-1] == 3:
             portrait_pil = Image.fromarray(portrait_np, mode='RGB').convert('RGBA')
         else:
             portrait_pil = Image.fromarray(portrait_np, mode='RGBA')
         
-        # 提取模板图的alpha通道
+        # Extract alpha channel of template image
         alpha = template_pil.split()[-1]
         alpha_np = np.array(alpha)
         
-        # 找到内部透明区域（闭合的透明区域）
-        # 将alpha通道转换为二值图像（0表示透明，255表示不透明）
+        # Find internal transparent areas (closed transparent regions)
+        # Convert alpha channel to binary image (0 for transparent, 255 for opaque)
         _, binary = cv2.threshold(alpha_np, 1, 255, cv2.THRESH_BINARY)
         
-        # 反转二值图像，以便找到透明区域
+        # Invert binary image to find transparent areas
         binary_inv = cv2.bitwise_not(binary)
         
-        # 查找轮廓，使用RETR_CCOMP获取所有轮廓（包括内部轮廓）
+        # Find contours, use RETR_CCOMP to get all contours (including internal ones)
         contours, hierarchy = cv2.findContours(binary_inv, cv2.RETR_CCOMP, cv2.CHAIN_APPROX_SIMPLE)
         
-        # 筛选内部轮廓（子轮廓）并过滤小面积区域
+        # Filter internal contours (sub-contours) and filter small area regions
         inner_contours = []
         if hierarchy is not None:
             for i, contour in enumerate(contours):
-                # 子轮廓的parentIdx >= 0（内部轮廓）
+                # Sub-contour parentIdx >= 0 (internal contour)
                 if hierarchy[0][i][3] >= 0:
-                    # 计算轮廓面积（像素数），过滤小于阈值的区域
+                    # Calculate the contour area (number of pixels), filtering areas smaller than the threshold
                     area = cv2.contourArea(contour)
                     if area >= MIN_AREA_THRESHOLD:
-                        # 检查轮廓是否闭合（OpenCV的findContours返回的轮廓默认是闭合的，这里做二次确认）
-                        if len(contour) >= 3:  # 至少3个点才能构成封闭区域
+                        # Check if contour is closed (OpenCV's findContours returns closed contours by default, here for secondary confirmation)
+                        if len(contour) >= 3:  # At least 3 points to form a closed region
                             inner_contours.append(contour)
         
-        # 如果没有找到符合条件的内部轮廓，尝试从所有轮廓中筛选大面积区域
+        # If no qualifying internal contour found, try filtering large area regions from all contours
         if not inner_contours and contours:
-            # 计算所有轮廓面积并过滤小面积
+            # Calculate the area of all contours and filter small areas
             valid_contours = [
                 c for c in contours 
                 if cv2.contourArea(c) >= MIN_AREA_THRESHOLD and len(c) >= 3
             ]
             if valid_contours:
-                # 按面积排序取最大的
+                # Sort by area and take the largest
                 valid_contours.sort(reverse=True, key=lambda x: cv2.contourArea(x))
                 inner_contours = [valid_contours[0]]
         
         if not inner_contours:
-            raise ValueError("未找到符合条件的内部透明区域（封闭、连续且面积≥50像素）")
+            raise ValueError("No qualifying internal transparent area found (closed, continuous, and area ≥ 50 pixels)")
         
-        # 取最大的内部轮廓
+        # Take the largest internal contour
         contour_areas = [cv2.contourArea(c) for c in inner_contours]
         max_contour = inner_contours[np.argmax(contour_areas)]
         
-        # 计算轮廓的边界框，确定透明区域的范围
+        # Calculate the bounding box of contours to determine the range of transparent areas
         x, y, w, h = cv2.boundingRect(max_contour)
         
-        # 计算内部透明区域的中心点
+        # Calculate center point of internal transparent region
         center_x = x + w // 2
         center_y = y + h // 2
         
-        # 处理人像图：调整大小并居中
+        # Process portrait: resize and center
         portrait_w, portrait_h = portrait_pil.size
         
-        # 计算考虑扩展像素后的目标尺寸（比透明区域大2像素）
+        # Calculate the target size considering expanded pixels (2 pixels larger than the transparent area)
         target_w = w + 2 * EXPANSION_PIXELS
         target_h = h + 2 * EXPANSION_PIXELS
         
-        # 缩放逻辑：基于扩展后的目标尺寸计算，确保人像足够大
-        # 计算人像宽高比
+        # Scaling logic: calculated based on the expanded target size to ensure the portrait is large enough
+        # Calculate portrait aspect ratio
         portrait_ratio = portrait_w / portrait_h
-        # 计算扩展后目标区域的宽高比
+        # Calculate the aspect ratio of the expanded target area
         target_ratio = target_w / target_h
         
-        # 确定缩放比例：让最短边刚好超过透明区域，考虑扩展像素
+        # Determine scaling ratio: let the shortest side just exceed the transparent area, considering expansion pixels
         if portrait_ratio > target_ratio:
-            # 人像更宽，按高度缩放
+            # Portrait wider, scale by height
             scale = target_h / portrait_h
         else:
-            # 人像更高或比例相同，按宽度缩放
+            # Portrait taller or same aspect ratio, scale by width
             scale = target_w / portrait_w
         
-        # 计算新尺寸
+        # Calculate new size
         new_w = int(portrait_w * scale)
         new_h = int(portrait_h * scale)
         
-        # 缩放人像图，使用高质量缩放算法
+        # Scale portrait image, using high-quality scaling algorithm
         resized_portrait = portrait_pil.resize((new_w, new_h), Image.Resampling.LANCZOS)
         
-        # 计算放置位置（居中对齐）
+        # Calculate the placement position (center-aligned)
         paste_x = center_x - new_w // 2
         paste_y = center_y - new_h // 2
         
-        # 创建一个与模板图大小相同的透明图像作为中间层
+        # Create a transparent image same size as template as intermediate layer
         temp_image = Image.new('RGBA', template_pil.size, (0, 0, 0, 0))
         
-        # 将缩放后的人像图粘贴到中间层
+        # Paste scaled portrait to middle layer
         temp_image.paste(resized_portrait, (paste_x, paste_y))
         
-        # 创建内部透明区域的掩码，并扩展2个像素
+        # Create mask for internal transparent area, expand by 2 pixels
         mask = Image.new('L', template_pil.size, 0)
         draw = ImageDraw.Draw(mask)
         
-        # 将轮廓转换为适合PIL的格式
+        # Convert contours to format suitable for PIL
         contour_points = [(point[0][0], point[0][1]) for point in max_contour]
         
-        # 转换轮廓为适合OpenCV处理的格式
+        # Convert contours to format suitable for OpenCV processing
         contour_np = np.array(contour_points, dtype=np.int32).reshape((-1, 1, 2))
         
-        # 创建原始掩码
+        # Create original mask
         mask_np = np.zeros(alpha_np.shape, dtype=np.uint8)
         cv2.fillPoly(mask_np, [contour_np], 255)
         
-        # 扩展掩码边界2个像素
+        # Expand mask boundary by 2 pixels
         kernel = np.ones((2*EXPANSION_PIXELS + 1, 2*EXPANSION_PIXELS + 1), np.uint8)
         expanded_mask_np = cv2.dilate(mask_np, kernel, iterations=1)
         
-        # 转换回PIL图像
+        # Convert back to PIL image
         expanded_mask = Image.fromarray(expanded_mask_np)
         
-        # 将人像图限制在扩展后的掩码区域内
+        # Restrict portrait within expanded mask area
         temp_image.putalpha(expanded_mask)
         
-        # 调整图层顺序，将人像放在模板下方
-        # 创建一个背景透明的新图像
+        # Adjust layer order, placing portrait below the template
+        # Create new image with transparent background
         result = Image.new('RGBA', template_pil.size, (0, 0, 0, 0))
-        # 先粘贴人像
+        # Paste portrait first
         result.paste(temp_image, (0, 0))
-        # 再粘贴模板（模板会覆盖人像，只有透明区域能看到下方的人像）
+        # Then paste template (template will cover portrait, only transparent areas show the portrait below)
         result.paste(template_pil, (0, 0), mask=template_pil.split()[-1])
         
-        # 转换回tensor格式
+        # Back to tensor format
         result_np = np.array(result).astype(np.float32) / 255.0
         result_tensor = torch.from_numpy(result_np).unsqueeze(0)
         
         return (result_tensor,)
 
-# 节点注册映射
+# Node registration mapping
 NODE_CLASS_MAPPINGS = {
     "GuHaiPNGAutoMask": GuHaiPNGAutoMask
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuHaiPNGAutoMask": "孤海定制-PNG自动套图"
+    "GuHaiPNGAutoMask": "Goohai Custom - PNG Auto Layout"
 }

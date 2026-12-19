@@ -129,7 +129,7 @@ export function installNativeNodePointerBridge(root, {
             return;
         }
 
-        // 普通左键先保留给 DOM 组件；只有移动达到阈值后才接管为节点拖动。
+        // Normal left-click is reserved for DOM components first; only takes over as node drag after movement reaches threshold.
         event.stopPropagation();
     }, true);
 

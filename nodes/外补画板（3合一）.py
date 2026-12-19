@@ -4,621 +4,621 @@ from PIL import Image, ImageColor, ImageFilter
 import math
 
 
-def _创建外补遮罩(遮罩, 扩展信息, 原尺寸, 羽化):
-    """原始遮罩随图像缩放、裁剪和放置，外扩区域为白色。"""
-    原宽, 原高 = 原尺寸
-    目标宽, 目标高 = 扩展信息["目标宽"], 扩展信息["目标高"]
-    缩放宽, 缩放高 = 扩展信息["缩放宽"], 扩展信息["缩放高"]
-    if 遮罩 is None:
-        原遮罩 = torch.zeros((1, 原高, 原宽), dtype=torch.float32)
+def _create_outer_mask(mask, expand_info, original_size, feather):
+    """Original mask scales, crops, and places with the image; expanded area is white."""
+    original_width, original_height = original_size
+    target_width, target_height = expand_info["target_width"], expand_info["target_height"]
+    scale_width, scale_height = expand_info["scale_width"], expand_info["scale_height"]
+    if mask is None:
+        original_mask = torch.zeros((1, original_height, original_width), dtype=torch.float32)
     else:
-        原遮罩 = 遮罩.detach().to(device="cpu", dtype=torch.float32)
-        if 原遮罩.ndim == 2:
-            原遮罩 = 原遮罩.unsqueeze(0)
-        if 原遮罩.shape[-2:] != (原高, 原宽):
-            原遮罩 = torch.nn.functional.interpolate(
-                原遮罩.unsqueeze(1), size=(原高, 原宽),
+        original_mask = mask.detach().to(device="cpu", dtype=torch.float32)
+        if original_mask.ndim == 2:
+            original_mask = original_mask.unsqueeze(0)
+        if original_mask.shape[-2:] != (original_height, original_width):
+            original_mask = torch.nn.functional.interpolate(
+                original_mask.unsqueeze(1), size=(original_height, original_width),
                 mode="bilinear", align_corners=False
             ).squeeze(1)
-    if (缩放高, 缩放宽) != (原高, 原宽):
-        原遮罩 = torch.nn.functional.interpolate(
-            原遮罩.unsqueeze(1), size=(缩放高, 缩放宽),
+    if (scale_height, scale_width) != (original_height, original_width):
+        original_mask = torch.nn.functional.interpolate(
+            original_mask.unsqueeze(1), size=(scale_height, scale_width),
             mode="bilinear", align_corners=False
         ).squeeze(1)
 
-    基础遮罩 = torch.ones((原遮罩.shape[0], 目标高, 目标宽), dtype=torch.float32)
-    左, 上 = 扩展信息["左"], 扩展信息["上"]
-    放置左, 放置上 = max(0, 左), max(0, 上)
-    图像左, 图像上 = max(0, -左), max(0, -上)
-    实际宽 = min(缩放宽 - 图像左, 目标宽 - 放置左)
-    实际高 = min(缩放高 - 图像上, 目标高 - 放置上)
-    基础遮罩[:, 放置上:放置上+实际高, 放置左:放置左+实际宽] = 原遮罩[
-        :, 图像上:图像上+实际高, 图像左:图像左+实际宽
+    base_mask = torch.ones((original_mask.shape[0], target_height, target_width), dtype=torch.float32)
+    left, top = expand_info["left"], expand_info["top"]
+    place_left, place_top = max(0, left), max(0, top)
+    image_left, image_top = max(0, -left), max(0, -top)
+    actual_width = min(scale_width - image_left, target_width - place_left)
+    actual_height = min(scale_height - image_top, target_height - place_top)
+    base_mask[:, place_top:place_top+actual_height, place_left:place_left+actual_width] = original_mask[
+        :, image_top:image_top+actual_height, image_left:image_left+actual_width
     ]
-    if 羽化 > 0:
-        基础遮罩 = torch.stack([
+    if feather > 0:
+        base_mask = torch.stack([
             torch.from_numpy(np.array(
-                Image.fromarray((层.numpy() * 255).astype(np.uint8)).filter(
-                    ImageFilter.GaussianBlur(radius=羽化)
+                Image.fromarray((layer.numpy() * 255).astype(np.uint8)).filter(
+                    ImageFilter.GaussianBlur(radius=feather)
                 )
             ).astype(np.float32) / 255.0)
-            for 层 in 基础遮罩
+            for layer in base_mask
         ])
-    return 基础遮罩
+    return base_mask
 
 
-class 孤海外补画板按目标宽高:
+class guhai_outer_fill_by_target_size:
     """
-    孤海-外补画板（按目标宽高）
-    根据目标宽度和高度进行外补，输出原始遮罩与外扩区域的组合
+    Goohai-Inpainting Canvas (By Target Size)
+    Perform inpainting based on target width and height, outputting a combination of the original mask and expanded area
     """
     
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "目标宽度": ("INT", {"default": 1024, "min": 100, "max": 20000}),
-                "目标高度": ("INT", {"default": 1024, "min": 100, "max": 20000}),
-                "左扩比例": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
-                "上扩比例": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
-                "羽化": ("INT", {"default": 0, "min": 0, "max": 500}),
-                "整除数": ([0, 8, 16, 32, 64], {"default": 0}),
-                "外补颜色": ("GHCOLOR", {"default": "#808080"}),
+                "image": ("IMAGE",),
+                "target_width": ("INT", {"default": 1024, "min": 100, "max": 20000}),
+                "target_height": ("INT", {"default": 1024, "min": 100, "max": 20000}),
+                "left_ratio": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
+                "top_ratio": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
+                "feather": ("INT", {"default": 0, "min": 0, "max": 500}),
+                "divisor": ([0, 8, 16, 32, 64], {"default": 0}),
+                "pad_color": ("GHCOLOR", {"default": "#808080"}),
             },
             "optional": {
-                "遮罩": ("MASK",),
+                "mask": ("MASK",),
             }
         }
     
     RETURN_TYPES = ("IMAGE", "MASK", "BOOLEAN")
-    RETURN_NAMES = ("图像", "遮罩", "外补是否存在")
-    FUNCTION = "处理"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("image", "mask", "pad_exists")
+    FUNCTION = "process"
+    CATEGORY = "💧 Goohai Toolbox/Image"
     
-    def 处理(self, 图像, 目标宽度, 目标高度, 左扩比例, 上扩比例, 羽化, 整除数, 遮罩=None, 外补颜色="#808080"):
-        # 获取输入图像尺寸
-        _, orig_h, orig_w, _ = 图像.shape
-        原尺寸 = (orig_w, orig_h)
+    def process(self, image, target_width_cn, target_height_cn, left_expand_ratio, top_expand_ratio, feather, divisor, mask=None, outer_fill_color="#808080"):
+        # Get input image size
+        _, orig_h, orig_w, _ = image.shape
+        original_size = (orig_w, orig_h)
         
-        # 计算扩展信息
-        扩展信息 = self._按目标像素扩展(orig_w, orig_h, 目标宽度, 目标高度, 左扩比例, 上扩比例)
+        # Calculate expansion information
+        expand_info = self._expand_by_target_px(orig_w, orig_h, target_width_cn, target_height_cn, left_expand_ratio, top_expand_ratio)
         
-        # 应用整除数调整
-        if 整除数 > 0:
-            扩展信息 = self._应用整除数(扩展信息, 整除数)
+        # Apply divisibility adjustment
+        if divisor > 0:
+            expand_info = self._apply_floor_div(expand_info, divisor)
         
-        # 处理图像
-        输出图像 = self._创建输出图像(图像, 扩展信息, 外补颜色)
+        # Process image
+        output_image = self._create_output_image(image, expand_info, outer_fill_color)
         
-        # 处理遮罩
-        输出遮罩 = self._创建输出遮罩(遮罩, 扩展信息, 原尺寸, 羽化)
+        # Process mask
+        output_mask = self._create_output_mask(mask, expand_info, original_size, feather)
         
-        # 检查是否存在外补区域
-        外补是否存在 = self._检查外补(扩展信息, 原尺寸)
+        # Check for padded regions
+        has_outer_fill = self._check_outer(expand_info, original_size)
         
-        return (输出图像, 输出遮罩, 外补是否存在)
+        return (output_image, output_mask, has_outer_fill)
     
-    def _按目标像素扩展(self, 原宽, 原高, 目标宽, 目标高, 左扩比例, 上扩比例):
-        """按目标像素模式扩展逻辑（无修改）"""
-        if 目标宽 >= 原宽 and 目标高 >= 原高:
-            缩放宽, 缩放高 = 原宽, 原高
+    def _expand_by_target_px(self, original_width, original_height, target_width, target_height, left_expand_ratio, top_expand_ratio):
+        """Extend Logic by Target Pixel Mode (No Modification)"""
+        if target_width >= original_width and target_height >= original_height:
+            scale_width, scale_height = original_width, original_height
         else:
-            比例 = min(目标宽 / 原宽, 目标高 / 原高)
-            缩放宽 = int(原宽 * 比例)
-            缩放高 = int(原高 * 比例)
+            ratio = min(target_width / original_width, target_height / original_height)
+            scale_width = int(original_width * ratio)
+            scale_height = int(original_height * ratio)
         
-        扩展宽 = 目标宽 - 缩放宽
-        扩展高 = 目标高 - 缩放高
+        expand_width = target_width - scale_width
+        expand_height = target_height - scale_height
         
-        if 扩展宽 >= 0:
-            左 = int(扩展宽 * 左扩比例)
-            右 = 扩展宽 - 左
+        if expand_width >= 0:
+            left = int(expand_width * left_expand_ratio)
+            right = expand_width - left
         else:
-            左裁剪 = int(abs(扩展宽) * 左扩比例)
-            右裁剪 = abs(扩展宽) - 左裁剪
-            左 = -左裁剪
-            右 = -右裁剪
+            left_crop = int(abs(expand_width) * left_expand_ratio)
+            right_crop = abs(expand_width) - left_crop
+            left = -left_crop
+            right = -right_crop
             
-        if 扩展高 >= 0:
-            上 = int(扩展高 * 上扩比例)
-            下 = 扩展高 - 上
+        if expand_height >= 0:
+            top = int(expand_height * top_expand_ratio)
+            bottom = expand_height - top
         else:
-            上裁剪 = int(abs(扩展高) * 上扩比例)
-            下裁剪 = abs(扩展高) - 上裁剪
-            上 = -上裁剪
-            下 = -下裁剪
+            top_crop = int(abs(expand_height) * top_expand_ratio)
+            bottom_crop = abs(expand_height) - top_crop
+            top = -top_crop
+            bottom = -bottom_crop
 
         return {
-            "目标宽": 目标宽,
-            "目标高": 目标高,
-            "缩放宽": 缩放宽,
-            "缩放高": 缩放高,
-            "左": 左,
-            "上": 上,
-            "右": 右,
-            "下": 下
+            "target_width": target_width,
+            "target_height": target_height,
+            "scale_width": scale_width,
+            "scale_height": scale_height,
+            "left": left,
+            "top": top,
+            "right": right,
+            "bottom": bottom
         }
     
-    def _应用整除数(self, 扩展信息, 整除数):
-        """应用整除数调整逻辑（无修改）"""
-        if 整除数 <= 0:
-            return 扩展信息
+    def _apply_floor_div(self, expand_info, divisor):
+        """Apply Integer Division Adjustment Logic (No Modification)"""
+        if divisor <= 0:
+            return expand_info
             
-        调整宽 = ((扩展信息["目标宽"] + 整除数 - 1) // 整除数) * 整除数
-        调整高 = ((扩展信息["目标高"] + 整除数 - 1) // 整除数) * 整除数
+        adjust_w = ((expand_info["target_width"] + divisor - 1) // divisor) * divisor
+        adjust_h = ((expand_info["target_height"] + divisor - 1) // divisor) * divisor
         
-        额外宽 = 调整宽 - 扩展信息["目标宽"]
-        额外高 = 调整高 - 扩展信息["目标高"]
+        extra_width = adjust_w - expand_info["target_width"]
+        extra_height = adjust_h - expand_info["target_height"]
         
-        总宽 = 扩展信息["左"] + 扩展信息["右"]
-        总高 = 扩展信息["上"] + 扩展信息["下"]
+        total_width = expand_info["left"] + expand_info["right"]
+        total_height = expand_info["top"] + expand_info["bottom"]
         
-        if 总宽 > 0:
-            左比例 = 扩展信息["左"] / 总宽
-            扩展信息["左"] += int(额外宽 * 左比例)
-            扩展信息["右"] += 额外宽 - int(额外宽 * 左比例)
+        if total_width > 0:
+            left_ratio = expand_info["left"] / total_width
+            expand_info["left"] += int(extra_width * left_ratio)
+            expand_info["right"] += extra_width - int(extra_width * left_ratio)
         else:
-            扩展信息["左"] += 额外宽 // 2
-            扩展信息["右"] += 额外宽 - 额外宽 // 2
+            expand_info["left"] += extra_width // 2
+            expand_info["right"] += extra_width - extra_width // 2
         
-        if 总高 > 0:
-            上比例 = 扩展信息["上"] / 总高
-            扩展信息["上"] += int(额外高 * 上比例)
-            扩展信息["下"] += 额外高 - int(额外高 * 上比例)
+        if total_height > 0:
+            top_ratio = expand_info["top"] / total_height
+            expand_info["top"] += int(extra_height * top_ratio)
+            expand_info["bottom"] += extra_height - int(extra_height * top_ratio)
         else:
-            扩展信息["上"] += 额外高 // 2
-            扩展信息["下"] += 额外高 - 额外高 // 2
+            expand_info["top"] += extra_height // 2
+            expand_info["bottom"] += extra_height - extra_height // 2
         
-        扩展信息["目标宽"] = 调整宽
-        扩展信息["目标高"] = 调整高
+        expand_info["target_width"] = adjust_w
+        expand_info["target_height"] = adjust_h
         
-        return 扩展信息
+        return expand_info
     
-    def _创建输出图像(self, 图像, 扩展信息, 外补颜色="#808080"):
-        目标宽, 目标高 = 扩展信息["目标宽"], 扩展信息["目标高"]
-        结果 = torch.empty((1, 目标高, 目标宽, 3), dtype=torch.float32)
-        结果[:] = torch.tensor(ImageColor.getrgb(外补颜色), dtype=torch.float32) / 255.0
+    def _create_output_image(self, image, expand_info, outer_fill_color="#808080"):
+        target_width, target_height = expand_info["target_width"], expand_info["target_height"]
+        result = torch.empty((1, target_height, target_width, 3), dtype=torch.float32)
+        result[:] = torch.tensor(ImageColor.getrgb(outer_fill_color), dtype=torch.float32) / 255.0
         
-        原始图像 = 图像
+        raw_image = image
         
-        左, 上 = 扩展信息["左"], 扩展信息["上"]
-        缩放宽, 缩放高 = 扩展信息["缩放宽"], 扩展信息["缩放高"]
+        left, top = expand_info["left"], expand_info["top"]
+        scale_width, scale_height = expand_info["scale_width"], expand_info["scale_height"]
         
-        if 缩放宽 != 原始图像.shape[2] or 缩放高 != 原始图像.shape[1]:
-            原始图像 = torch.nn.functional.interpolate(
-                原始图像.permute(0, 3, 1, 2), 
-                size=(缩放高, 缩放宽), 
+        if scale_width != raw_image.shape[2] or scale_height != raw_image.shape[1]:
+            raw_image = torch.nn.functional.interpolate(
+                raw_image.permute(0, 3, 1, 2), 
+                size=(scale_height, scale_width), 
                 mode='bilinear', 
                 align_corners=False
             ).permute(0, 2, 3, 1)
         
-        放置左 = max(0, 左)
-        放置上 = max(0, 上)
-        图像左 = max(0, -左)
-        图像上 = max(0, -上)
+        place_left = max(0, left)
+        place_top = max(0, top)
+        image_left = max(0, -left)
+        image_top = max(0, -top)
         
-        实际宽 = min(缩放宽 - 图像左, 目标宽 - 放置左)
-        实际高 = min(缩放高 - 图像上, 目标高 - 放置上)
+        actual_width = min(scale_width - image_left, target_width - place_left)
+        actual_height = min(scale_height - image_top, target_height - place_top)
         
-        结果[:, 放置上:放置上+实际高, 放置左:放置左+实际宽, :] = 原始图像[:, 图像上:图像上+实际高, 图像左:图像左+实际宽, :]
+        result[:, place_top:place_top+actual_height, place_left:place_left+actual_width, :] = raw_image[:, image_top:image_top+actual_height, image_left:image_left+actual_width, :]
         
-        return 结果
+        return result
     
-    def _创建输出遮罩(self, 遮罩, 扩展信息, 原尺寸, 羽化):
-        return _创建外补遮罩(遮罩, 扩展信息, 原尺寸, 羽化)
+    def _create_output_mask(self, mask, expand_info, original_size, feather):
+        return _create_outer_mask(mask, expand_info, original_size, feather)
     
-    def _检查外补(self, 扩展信息, 原尺寸):
-        """检查是否存在外补区域（无修改）"""
-        原宽, 原高 = 原尺寸
-        return (扩展信息["目标宽"] > 原宽 or 
-                扩展信息["目标高"] > 原高 or
-                扩展信息["左"] > 0 or
-                扩展信息["右"] > 0 or
-                扩展信息["上"] > 0 or
-                扩展信息["下"] > 0)
+    def _check_outer(self, expand_info, original_size):
+        """Check if outer fill area exists (no modification)"""
+        original_width, original_height = original_size
+        return (expand_info["target_width"] > original_width or 
+                expand_info["target_height"] > original_height or
+                expand_info["left"] > 0 or
+                expand_info["right"] > 0 or
+                expand_info["top"] > 0 or
+                expand_info["bottom"] > 0)
 
 ##########################################################################
-class 孤海外补画板按比例:
+class guhai_outer_fill_by_ratio:
     """
-    孤海-外补画板（按比例）
-    根据宽高比例进行外补
+    Goohai-Inpainting Canvas (By Ratio)
+    Perform inpainting based on aspect ratio
     """
     
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "比例宽": ("INT", {"default": 1, "min": 1, "max": 100}),
-                "比例高": ("INT", {"default": 1, "min": 1, "max": 100}),
-                "左扩比例": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
-                "上扩比例": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
-                "羽化": ("INT", {"default": 0, "min": 0, "max": 500}),
-                "整除数": ([0, 8, 16, 32, 64], {"default": 0}),
-                "外补颜色": ("GHCOLOR", {"default": "#808080"}),
+                "image": ("IMAGE",),
+                "ratio_w": ("INT", {"default": 1, "min": 1, "max": 100}),
+                "ratio_h": ("INT", {"default": 1, "min": 1, "max": 100}),
+                "left_ratio": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
+                "top_ratio": ("FLOAT", {"default": 0.5, "min": 0, "max": 1, "step": 0.1}),
+                "feather": ("INT", {"default": 0, "min": 0, "max": 500}),
+                "divisor": ([0, 8, 16, 32, 64], {"default": 0}),
+                "pad_color": ("GHCOLOR", {"default": "#808080"}),
             },
             "optional": {
-                "遮罩": ("MASK",),
+                "mask": ("MASK",),
             }
         }
     
     RETURN_TYPES = ("IMAGE", "MASK", "BOOLEAN")
-    RETURN_NAMES = ("图像", "遮罩", "外补是否存在")
-    FUNCTION = "处理"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("image", "mask", "pad_exists")
+    FUNCTION = "process"
+    CATEGORY = "💧 Goohai Toolbox/Image"
     
-    def 处理(self, 图像, 比例宽, 比例高, 左扩比例, 上扩比例, 羽化, 整除数, 遮罩=None, 外补颜色="#808080"):
-        # 获取输入图像尺寸
-        _, orig_h, orig_w, _ = 图像.shape
-        原尺寸 = (orig_w, orig_h)
+    def process(self, image, ratio_width, ratio_height, left_expand_ratio, top_expand_ratio, feather, divisor, mask=None, outer_fill_color="#808080"):
+        # Get input image size
+        _, orig_h, orig_w, _ = image.shape
+        original_size = (orig_w, orig_h)
         
-        # 计算扩展信息
-        扩展信息 = self._按比例扩展(orig_w, orig_h, 比例宽, 比例高, 左扩比例, 上扩比例)
+        # Calculate expansion information
+        expand_info = self._expand_by_ratio(orig_w, orig_h, ratio_width, ratio_height, left_expand_ratio, top_expand_ratio)
         
-        # 应用整除数调整
-        if 整除数 > 0:
-            扩展信息 = self._应用整除数(扩展信息, 整除数)
+        # Apply divisibility adjustment
+        if divisor > 0:
+            expand_info = self._apply_floor_div(expand_info, divisor)
         
-        # 处理图像
-        输出图像 = self._创建输出图像(图像, 扩展信息, 外补颜色)
+        # Process image
+        output_image = self._create_output_image(image, expand_info, outer_fill_color)
         
-        # 处理遮罩
-        输出遮罩 = self._创建输出遮罩(遮罩, 扩展信息, 原尺寸, 羽化)
+        # Process mask
+        output_mask = self._create_output_mask(mask, expand_info, original_size, feather)
         
-        # 检查是否存在外补区域
-        外补是否存在 = self._检查外补(扩展信息, 原尺寸)
+        # Check for padded regions
+        has_outer_fill = self._check_outer(expand_info, original_size)
         
-        return (输出图像, 输出遮罩, 外补是否存在)
+        return (output_image, output_mask, has_outer_fill)
     
-    def _按比例扩展(self, 原宽, 原高, 比例宽, 比例高, 左扩比例, 上扩比例):
-        """按比例模式扩展逻辑"""
-        原比例 = 原宽 / 原高
-        目标比例 = 比例宽 / 比例高
+    def _expand_by_ratio(self, original_width, original_height, ratio_width, ratio_height, left_expand_ratio, top_expand_ratio):
+        """Extend Logic by Proportion Mode"""
+        original_ratio = original_width / original_height
+        target_ratio = ratio_width / ratio_height
         
-        if 原比例 > 目标比例:
-            # 需要扩展高度
-            目标高 = int(原宽 * 比例高 / 比例宽)
-            目标宽 = 原宽
+        if original_ratio > target_ratio:
+            # Needs expansion height
+            target_height = int(original_width * ratio_height / ratio_width)
+            target_width = original_width
         else:
-            # 需要扩展宽度
-            目标宽 = int(原高 * 比例宽 / 比例高)
-            目标高 = 原高
+            # Needs expansion width
+            target_width = int(original_height * ratio_width / ratio_height)
+            target_height = original_height
         
-        # 计算扩展量
-        扩展宽 = max(0, 目标宽 - 原宽)
-        扩展高 = max(0, 目标高 - 原高)
+        # Calculate the expansion amount
+        expand_width = max(0, target_width - original_width)
+        expand_height = max(0, target_height - original_height)
         
-        # 计算偏移
-        左 = int(扩展宽 * 左扩比例)
-        上 = int(扩展高 * 上扩比例)
+        # Calculate offset
+        left = int(expand_width * left_expand_ratio)
+        top = int(expand_height * top_expand_ratio)
         
         return {
-            "目标宽": 目标宽,
-            "目标高": 目标高,
-            "缩放宽": 原宽,
-            "缩放高": 原高,
-            "左": 左,
-            "上": 上,
-            "右": 扩展宽 - 左,
-            "下": 扩展高 - 上
+            "target_width": target_width,
+            "target_height": target_height,
+            "scale_width": original_width,
+            "scale_height": original_height,
+            "left": left,
+            "top": top,
+            "right": expand_width - left,
+            "bottom": expand_height - top
         }
     
-    def _应用整除数(self, 扩展信息, 整除数):
-        """应用整除数调整逻辑"""
-        if 整除数 <= 0:
-            return 扩展信息
+    def _apply_floor_div(self, expand_info, divisor):
+        """Apply Integer Division Adjustment Logic"""
+        if divisor <= 0:
+            return expand_info
             
-        # 计算调整后的尺寸
-        调整宽 = ((扩展信息["目标宽"] + 整除数 - 1) // 整除数) * 整除数
-        调整高 = ((扩展信息["目标高"] + 整除数 - 1) // 整除数) * 整除数
+        # Calculate the adjusted size
+        adjust_w = ((expand_info["target_width"] + divisor - 1) // divisor) * divisor
+        adjust_h = ((expand_info["target_height"] + divisor - 1) // divisor) * divisor
         
-        # 计算额外的扩展量
-        额外宽 = 调整宽 - 扩展信息["目标宽"]
-        额外高 = 调整高 - 扩展信息["目标高"]
+        # Calculate additional expansion amount
+        extra_width = adjust_w - expand_info["target_width"]
+        extra_height = adjust_h - expand_info["target_height"]
         
-        # 按比例分配额外扩展量
-        总宽 = 扩展信息["左"] + 扩展信息["右"]
-        总高 = 扩展信息["上"] + 扩展信息["下"]
+        # Distribute extra expansion amount proportionally
+        total_width = expand_info["left"] + expand_info["right"]
+        total_height = expand_info["top"] + expand_info["bottom"]
         
-        if 总宽 > 0:
-            左比例 = 扩展信息["左"] / 总宽
-            扩展信息["左"] += int(额外宽 * 左比例)
-            扩展信息["右"] += 额外宽 - int(额外宽 * 左比例)
+        if total_width > 0:
+            left_ratio = expand_info["left"] / total_width
+            expand_info["left"] += int(extra_width * left_ratio)
+            expand_info["right"] += extra_width - int(extra_width * left_ratio)
         else:
-            扩展信息["左"] += 额外宽 // 2
-            扩展信息["右"] += 额外宽 - 额外宽 // 2
+            expand_info["left"] += extra_width // 2
+            expand_info["right"] += extra_width - extra_width // 2
         
-        if 总高 > 0:
-            上比例 = 扩展信息["上"] / 总高
-            扩展信息["上"] += int(额外高 * 上比例)
-            扩展信息["下"] += 额外高 - int(额外高 * 上比例)
+        if total_height > 0:
+            top_ratio = expand_info["top"] / total_height
+            expand_info["top"] += int(extra_height * top_ratio)
+            expand_info["bottom"] += extra_height - int(extra_height * top_ratio)
         else:
-            扩展信息["上"] += 额外高 // 2
-            扩展信息["下"] += 额外高 - 额外高 // 2
+            expand_info["top"] += extra_height // 2
+            expand_info["bottom"] += extra_height - extra_height // 2
         
-        扩展信息["目标宽"] = 调整宽
-        扩展信息["目标高"] = 调整高
+        expand_info["target_width"] = adjust_w
+        expand_info["target_height"] = adjust_h
         
-        return 扩展信息
+        return expand_info
     
-    def _创建输出图像(self, 图像, 扩展信息, 外补颜色="#808080"):
-        """创建输出图像逻辑"""
-        # 使用外补颜色创建背景
-        目标宽, 目标高 = 扩展信息["目标宽"], 扩展信息["目标高"]
-        结果 = torch.empty((1, 目标高, 目标宽, 3), dtype=torch.float32)
-        结果[:] = torch.tensor(ImageColor.getrgb(外补颜色), dtype=torch.float32) / 255.0
+    def _create_output_image(self, image, expand_info, outer_fill_color="#808080"):
+        """Create output image logic"""
+        # Create background using outer fill color
+        target_width, target_height = expand_info["target_width"], expand_info["target_height"]
+        result = torch.empty((1, target_height, target_width, 3), dtype=torch.float32)
+        result[:] = torch.tensor(ImageColor.getrgb(outer_fill_color), dtype=torch.float32) / 255.0
         
-        # 获取原始图像
-        原始图像 = 图像
+        # Get original image
+        raw_image = image
         
-        # 放置原始图像
-        左, 上 = 扩展信息["左"], 扩展信息["上"]
-        缩放宽, 缩放高 = 扩展信息["缩放宽"], 扩展信息["缩放高"]
+        # Place original image
+        left, top = expand_info["left"], expand_info["top"]
+        scale_width, scale_height = expand_info["scale_width"], expand_info["scale_height"]
         
-        # 如果尺寸不匹配，需要调整图像大小
-        if 缩放宽 != 原始图像.shape[2] or 缩放高 != 原始图像.shape[1]:
-            # 使用torch.nn.functional.interpolate进行缩放
-            原始图像 = torch.nn.functional.interpolate(
-                原始图像.permute(0, 3, 1, 2), 
-                size=(缩放高, 缩放宽), 
+        # If sizes do not match, need to resize image
+        if scale_width != raw_image.shape[2] or scale_height != raw_image.shape[1]:
+            # Use torch.nn.functional.interpolate for scaling
+            raw_image = torch.nn.functional.interpolate(
+                raw_image.permute(0, 3, 1, 2), 
+                size=(scale_height, scale_width), 
                 mode='bilinear', 
                 align_corners=False
             ).permute(0, 2, 3, 1)
         
-        # 将原始图像放置到正确位置
-        结果[:, 上:上+缩放高, 左:左+缩放宽, :] = 原始图像
+        # Place original image to correct position
+        result[:, top:top+scale_height, left:left+scale_width, :] = raw_image
         
-        return 结果
+        return result
     
-    def _创建输出遮罩(self, 遮罩, 扩展信息, 原尺寸, 羽化):
-        return _创建外补遮罩(遮罩, 扩展信息, 原尺寸, 羽化)
+    def _create_output_mask(self, mask, expand_info, original_size, feather):
+        return _create_outer_mask(mask, expand_info, original_size, feather)
     
-    def _检查外补(self, 扩展信息, 原尺寸):
-        """检查是否存在外补区域"""
-        原宽, 原高 = 原尺寸
-        return (扩展信息["目标宽"] > 原宽 or 
-                扩展信息["目标高"] > 原高 or
-                扩展信息["左"] > 0 or
-                扩展信息["右"] > 0 or
-                扩展信息["上"] > 0 or
-                扩展信息["下"] > 0)
+    def _check_outer(self, expand_info, original_size):
+        """Check if outer fill area exists"""
+        original_width, original_height = original_size
+        return (expand_info["target_width"] > original_width or 
+                expand_info["target_height"] > original_height or
+                expand_info["left"] > 0 or
+                expand_info["right"] > 0 or
+                expand_info["top"] > 0 or
+                expand_info["bottom"] > 0)
 
 ############################################################################
 
 
-class 孤海外补画板按方向:
+class guhai_outer_fill_by_dir:
     """
-    孤海-外补画板（按方向）
-    根据四个方向的扩展量进行外补
+    Goohai-Inpainting Canvas (By Direction)
+    Perform inpainting based on expansion amounts in four directions
     """
     
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "单位": (["像素", "百分比"], {"default": "像素"}),
-                "左": ("INT", {"default": 0, "min": 0, "max": 3000}),
-                "右": ("INT", {"default": 0, "min": 0, "max": 3000}),
-                "上": ("INT", {"default": 0, "min": 0, "max": 3000}),
-                "下": ("INT", {"default": 0, "min": 0, "max": 3000}),
-                "羽化": ("INT", {"default": 0, "min": 0, "max": 500}),
-                "整除数": ([0, 8, 16, 32, 64], {"default": 0}),
-                "外补颜色": ("GHCOLOR", {"default": "#808080"}),
+                "image": ("IMAGE",),
+                "unit": (["px", "percent"], {"default": "px"}),
+                "left": ("INT", {"default": 0, "min": 0, "max": 3000}),
+                "right": ("INT", {"default": 0, "min": 0, "max": 3000}),
+                "top": ("INT", {"default": 0, "min": 0, "max": 3000}),
+                "bottom": ("INT", {"default": 0, "min": 0, "max": 3000}),
+                "feather": ("INT", {"default": 0, "min": 0, "max": 500}),
+                "divisor": ([0, 8, 16, 32, 64], {"default": 0}),
+                "pad_color": ("GHCOLOR", {"default": "#808080"}),
             },
             "optional": {
-                "遮罩": ("MASK",),
+                "mask": ("MASK",),
             }
         }
     
     RETURN_TYPES = ("IMAGE", "MASK", "BOOLEAN")
-    RETURN_NAMES = ("图像", "遮罩", "外补是否存在")
-    FUNCTION = "处理"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("image", "mask", "pad_exists")
+    FUNCTION = "process"
+    CATEGORY = "💧 Goohai Toolbox/Image"
     
-    def 处理(self, 图像, 单位, 左, 右, 上, 下, 羽化, 整除数, 遮罩=None, 外补颜色="#808080"):
-        # 获取输入图像尺寸
-        _, orig_h, orig_w, _ = 图像.shape
-        原尺寸 = (orig_w, orig_h)
+    def process(self, image, unit, left, right, top, bottom, feather, divisor, mask=None, outer_fill_color="#808080"):
+        # Get input image size
+        _, orig_h, orig_w, _ = image.shape
+        original_size = (orig_w, orig_h)
         
-        # 检查是否需要裁剪模式
-        裁剪模式 = (左 == 0 and 右 == 0 and 上 == 0 and 下 == 0 and 整除数 > 0)
+        # Check if crop mode is needed
+        crop_mode = (left == 0 and right == 0 and top == 0 and bottom == 0 and divisor > 0)
         
-        # 计算扩展信息
-        扩展信息 = self._按方向扩展(orig_w, orig_h, 单位, 左, 右, 上, 下)
+        # Calculate expansion information
+        expand_info = self._expand_by_direction(orig_w, orig_h, unit, left, right, top, bottom)
         
-        # 应用整除数调整
-        if 整除数 > 0:
-            扩展信息 = self._应用整除数(扩展信息, 整除数, 裁剪模式)
+        # Apply divisibility adjustment
+        if divisor > 0:
+            expand_info = self._apply_floor_div(expand_info, divisor, crop_mode)
         
-        # 处理图像
-        输出图像 = self._创建输出图像(图像, 扩展信息, 裁剪模式, 外补颜色)
+        # Process image
+        output_image = self._create_output_image(image, expand_info, crop_mode, outer_fill_color)
         
-        # 处理遮罩
-        输出遮罩 = self._创建输出遮罩(遮罩, 扩展信息, 原尺寸, 羽化, 裁剪模式)
+        # Process mask
+        output_mask = self._create_output_mask(mask, expand_info, original_size, feather, crop_mode)
         
-        # 检查是否存在外补区域
-        外补是否存在 = self._检查外补(扩展信息, 原尺寸, 裁剪模式)
+        # Check for padded regions
+        has_outer_fill = self._check_outer(expand_info, original_size, crop_mode)
         
-        return (输出图像, 输出遮罩, 外补是否存在)
+        return (output_image, output_mask, has_outer_fill)
     
-    def _按方向扩展(self, 原宽, 原高, 单位, 左, 右, 上, 下):
-        """按方向模式扩展逻辑"""
-        # 处理百分比单位
-        if 单位 == "百分比":
-            左 = int(原宽 * 左 / 100)
-            右 = int(原宽 * 右 / 100)
-            上 = int(原高 * 上 / 100)
-            下 = int(原高 * 下 / 100)
+    def _expand_by_direction(self, original_width, original_height, unit, left, right, top, bottom):
+        """Extend Logic by Direction Mode"""
+        # Process percentage unit
+        if unit == "percent":
+            left = int(original_width * left / 100)
+            right = int(original_width * right / 100)
+            top = int(original_height * top / 100)
+            bottom = int(original_height * bottom / 100)
         
         return {
-            "目标宽": 原宽 + 左 + 右,
-            "目标高": 原高 + 上 + 下,
-            "缩放宽": 原宽,
-            "缩放高": 原高,
-            "左": 左,
-            "上": 上,
-            "右": 右,
-            "下": 下
+            "target_width": original_width + left + right,
+            "target_height": original_height + top + bottom,
+            "scale_width": original_width,
+            "scale_height": original_height,
+            "left": left,
+            "top": top,
+            "right": right,
+            "bottom": bottom
         }
     
-    def _应用整除数(self, 扩展信息, 整除数, 裁剪模式):
-        """应用整除数调整逻辑"""
-        if 整除数 <= 0:
-            return 扩展信息
+    def _apply_floor_div(self, expand_info, divisor, crop_mode):
+        """Apply Integer Division Adjustment Logic"""
+        if divisor <= 0:
+            return expand_info
             
-        if 裁剪模式:
-            # 裁剪模式：向下取整到最近的整除数倍数
-            调整宽 = (扩展信息["目标宽"] // 整除数) * 整除数
-            调整高 = (扩展信息["目标高"] // 整除数) * 整除数
+        if crop_mode:
+            # crop_mode: floor to the nearest multiple of the divisor
+            adjust_w = (expand_info["target_width"] // divisor) * divisor
+            adjust_h = (expand_info["target_height"] // divisor) * divisor
             
-            # 计算需要裁剪的量
-            裁剪宽 = 扩展信息["目标宽"] - 调整宽
-            裁剪高 = 扩展信息["目标高"] - 调整高
+            # Calculate the amount that needs to be cropped
+            crop_w = expand_info["target_width"] - adjust_w
+            crop_h = expand_info["target_height"] - adjust_h
             
-            # 按比例分配裁剪量
-            总宽 = 扩展信息["左"] + 扩展信息["右"]
-            总高 = 扩展信息["上"] + 扩展信息["下"]
+            # Distribute cropping amount proportionally
+            total_width = expand_info["left"] + expand_info["right"]
+            total_height = expand_info["top"] + expand_info["bottom"]
             
-            if 总宽 > 0:
-                左比例 = 扩展信息["左"] / 总宽
-                扩展信息["左"] -= int(裁剪宽 * 左比例)
-                扩展信息["右"] -= 裁剪宽 - int(裁剪宽 * 左比例)
+            if total_width > 0:
+                left_ratio = expand_info["left"] / total_width
+                expand_info["left"] -= int(crop_w * left_ratio)
+                expand_info["right"] -= crop_w - int(crop_w * left_ratio)
             else:
-                扩展信息["左"] -= 裁剪宽 // 2
-                扩展信息["右"] -= 裁剪宽 - 裁剪宽 // 2
+                expand_info["left"] -= crop_w // 2
+                expand_info["right"] -= crop_w - crop_w // 2
             
-            if 总高 > 0:
-                上比例 = 扩展信息["上"] / 总高
-                扩展信息["上"] -= int(裁剪高 * 上比例)
-                扩展信息["下"] -= 裁剪高 - int(裁剪高 * 上比例)
+            if total_height > 0:
+                top_ratio = expand_info["top"] / total_height
+                expand_info["top"] -= int(crop_h * top_ratio)
+                expand_info["bottom"] -= crop_h - int(crop_h * top_ratio)
             else:
-                扩展信息["上"] -= 裁剪高 // 2
-                扩展信息["下"] -= 裁剪高 - 裁剪高 // 2
+                expand_info["top"] -= crop_h // 2
+                expand_info["bottom"] -= crop_h - crop_h // 2
         else:
-            # 扩展模式：向上取整到最近的整除数倍数
-            调整宽 = ((扩展信息["目标宽"] + 整除数 - 1) // 整除数) * 整除数
-            调整高 = ((扩展信息["目标高"] + 整除数 - 1) // 整除数) * 整除数
+            # Expansion mode: Round up to nearest multiple of divisor
+            adjust_w = ((expand_info["target_width"] + divisor - 1) // divisor) * divisor
+            adjust_h = ((expand_info["target_height"] + divisor - 1) // divisor) * divisor
             
-            # 计算额外的扩展量
-            额外宽 = 调整宽 - 扩展信息["目标宽"]
-            额外高 = 调整高 - 扩展信息["目标高"]
+            # Calculate additional expansion amount
+            extra_width = adjust_w - expand_info["target_width"]
+            extra_height = adjust_h - expand_info["target_height"]
             
-            # 按比例分配额外扩展量
-            总宽 = 扩展信息["左"] + 扩展信息["右"]
-            总高 = 扩展信息["上"] + 扩展信息["下"]
+            # Distribute extra expansion amount proportionally
+            total_width = expand_info["left"] + expand_info["right"]
+            total_height = expand_info["top"] + expand_info["bottom"]
             
-            if 总宽 > 0:
-                左比例 = 扩展信息["左"] / 总宽
-                扩展信息["左"] += int(额外宽 * 左比例)
-                扩展信息["右"] += 额外宽 - int(额外宽 * 左比例)
+            if total_width > 0:
+                left_ratio = expand_info["left"] / total_width
+                expand_info["left"] += int(extra_width * left_ratio)
+                expand_info["right"] += extra_width - int(extra_width * left_ratio)
             else:
-                扩展信息["左"] += 额外宽 // 2
-                扩展信息["右"] += 额外宽 - 额外宽 // 2
+                expand_info["left"] += extra_width // 2
+                expand_info["right"] += extra_width - extra_width // 2
             
-            if 总高 > 0:
-                上比例 = 扩展信息["上"] / 总高
-                扩展信息["上"] += int(额外高 * 上比例)
-                扩展信息["下"] += 额外高 - int(额外高 * 上比例)
+            if total_height > 0:
+                top_ratio = expand_info["top"] / total_height
+                expand_info["top"] += int(extra_height * top_ratio)
+                expand_info["bottom"] += extra_height - int(extra_height * top_ratio)
             else:
-                扩展信息["上"] += 额外高 // 2
-                扩展信息["下"] += 额外高 - 额外高 // 2
+                expand_info["top"] += extra_height // 2
+                expand_info["bottom"] += extra_height - extra_height // 2
         
-        扩展信息["目标宽"] = 调整宽
-        扩展信息["目标高"] = 调整高
+        expand_info["target_width"] = adjust_w
+        expand_info["target_height"] = adjust_h
         
-        return 扩展信息
+        return expand_info
     
-    def _创建输出图像(self, 图像, 扩展信息, 裁剪模式, 外补颜色="#808080"):
-        """创建输出图像逻辑"""
-        if 裁剪模式:
-            # 裁剪模式：直接裁剪原始图像
-            左, 上 = 扩展信息["左"], 扩展信息["上"]
-            目标宽, 目标高 = 扩展信息["目标宽"], 扩展信息["目标高"]
+    def _create_output_image(self, image, expand_info, crop_mode, outer_fill_color="#808080"):
+        """Create output image logic"""
+        if crop_mode:
+            # crop_mode: directly crop the original image
+            left, top = expand_info["left"], expand_info["top"]
+            target_width, target_height = expand_info["target_width"], expand_info["target_height"]
             
-            # 如果左或上为负数，需要调整裁剪区域
-            裁剪左 = max(0, -左)
-            裁剪上 = max(0, -上)
+            # If left or top is negative, need to adjust crop area
+            crop_left = max(0, -left)
+            crop_top = max(0, -top)
             
-            # 计算实际裁剪区域
-            实际宽 = min(目标宽, 图像.shape[2] - 裁剪左)
-            实际高 = min(目标高, 图像.shape[1] - 裁剪上)
+            # Calculate the actual cropping area
+            actual_width = min(target_width, image.shape[2] - crop_left)
+            actual_height = min(target_height, image.shape[1] - crop_top)
             
-            # 裁剪图像
-            输出图像 = 图像[:, 裁剪上:裁剪上+实际高, 裁剪左:裁剪左+实际宽, :]
+            # crop_image
+            output_image = image[:, crop_top:crop_top+actual_height, crop_left:crop_left+actual_width, :]
             
-            # 如果需要调整大小（通常不需要，因为裁剪模式是向下取整）
-            if 输出图像.shape[1] != 目标高 or 输出图像.shape[2] != 目标宽:
-                输出图像 = torch.nn.functional.interpolate(
-                    输出图像.permute(0, 3, 1, 2), 
-                    size=(目标高, 目标宽), 
+            # If resizing needed (usually not, because crop mode is floor)
+            if output_image.shape[1] != target_height or output_image.shape[2] != target_width:
+                output_image = torch.nn.functional.interpolate(
+                    output_image.permute(0, 3, 1, 2), 
+                    size=(target_height, target_width), 
                     mode='bilinear', 
                     align_corners=False
                 ).permute(0, 2, 3, 1)
             
-            return 输出图像
+            return output_image
         else:
-            # 扩展模式：使用外补颜色创建背景并放置原始图像
-            目标宽, 目标高 = 扩展信息["目标宽"], 扩展信息["目标高"]
-            结果 = torch.empty((1, 目标高, 目标宽, 3), dtype=torch.float32)
-            结果[:] = torch.tensor(ImageColor.getrgb(外补颜色), dtype=torch.float32) / 255.0
+            # Expansion mode: Use fill color to create background and place original image
+            target_width, target_height = expand_info["target_width"], expand_info["target_height"]
+            result = torch.empty((1, target_height, target_width, 3), dtype=torch.float32)
+            result[:] = torch.tensor(ImageColor.getrgb(outer_fill_color), dtype=torch.float32) / 255.0
             
-            # 获取原始图像
-            原始图像 = 图像
+            # Get original image
+            raw_image = image
             
-            # 放置原始图像
-            左, 上 = 扩展信息["左"], 扩展信息["上"]
-            缩放宽, 缩放高 = 扩展信息["缩放宽"], 扩展信息["缩放高"]
+            # Place original image
+            left, top = expand_info["left"], expand_info["top"]
+            scale_width, scale_height = expand_info["scale_width"], expand_info["scale_height"]
             
-            # 如果尺寸不匹配，需要调整图像大小
-            if 缩放宽 != 原始图像.shape[2] or 缩放高 != 原始图像.shape[1]:
-                原始图像 = torch.nn.functional.interpolate(
-                    原始图像.permute(0, 3, 1, 2), 
-                    size=(缩放高, 缩放宽), 
+            # If sizes do not match, need to resize image
+            if scale_width != raw_image.shape[2] or scale_height != raw_image.shape[1]:
+                raw_image = torch.nn.functional.interpolate(
+                    raw_image.permute(0, 3, 1, 2), 
+                    size=(scale_height, scale_width), 
                     mode='bilinear', 
                     align_corners=False
                 ).permute(0, 2, 3, 1)
             
-            # 将原始图像放置到正确位置
-            放置左 = max(0, 左)
-            放置上 = max(0, 上)
-            图像左 = max(0, -左)
-            图像上 = max(0, -上)
+            # Place original image to correct position
+            place_left = max(0, left)
+            place_top = max(0, top)
+            image_left = max(0, -left)
+            image_top = max(0, -top)
             
-            实际宽 = min(缩放宽 - 图像左, 目标宽 - 放置左)
-            实际高 = min(缩放高 - 图像上, 目标高 - 放置上)
+            actual_width = min(scale_width - image_left, target_width - place_left)
+            actual_height = min(scale_height - image_top, target_height - place_top)
             
-            结果[:, 放置上:放置上+实际高, 放置左:放置左+实际宽, :] = 原始图像[:, 图像上:图像上+实际高, 图像左:图像左+实际宽, :]
+            result[:, place_top:place_top+actual_height, place_left:place_left+actual_width, :] = raw_image[:, image_top:image_top+actual_height, image_left:image_left+actual_width, :]
             
-            return 结果
+            return result
     
-    def _创建输出遮罩(self, 遮罩, 扩展信息, 原尺寸, 羽化, 裁剪模式):
-        return _创建外补遮罩(遮罩, 扩展信息, 原尺寸, 羽化)
+    def _create_output_mask(self, mask, expand_info, original_size, feather, crop_mode):
+        return _create_outer_mask(mask, expand_info, original_size, feather)
     
-    def _检查外补(self, 扩展信息, 原尺寸, 裁剪模式):
-        """检查是否存在外补区域"""
-        if 裁剪模式:
-            return False  # 裁剪模式下不存在外补区域
+    def _check_outer(self, expand_info, original_size, crop_mode):
+        """Check if outer fill area exists"""
+        if crop_mode:
+            return False  # No outer fill area in crop mode
         
-        原宽, 原高 = 原尺寸
-        return (扩展信息["目标宽"] > 原宽 or 
-                扩展信息["目标高"] > 原高 or
-                扩展信息["左"] > 0 or
-                扩展信息["右"] > 0 or
-                扩展信息["上"] > 0 or
-                扩展信息["下"] > 0)
+        original_width, original_height = original_size
+        return (expand_info["target_width"] > original_width or 
+                expand_info["target_height"] > original_height or
+                expand_info["left"] > 0 or
+                expand_info["right"] > 0 or
+                expand_info["top"] > 0 or
+                expand_info["bottom"] > 0)
 
 
-# 节点注册
+# Node registration
 NODE_CLASS_MAPPINGS = {
-    "孤海外补画板按目标宽高": 孤海外补画板按目标宽高,
-    "孤海外补画板按比例": 孤海外补画板按比例,
-    "孤海外补画板按方向": 孤海外补画板按方向
+    "孤海外补画板按目标宽高": guhai_outer_fill_by_target_size,
+    "孤海外补画板按比例": guhai_outer_fill_by_ratio,
+    "孤海外补画板按方向": guhai_outer_fill_by_dir
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "孤海外补画板按目标宽高": "孤海-外补画板（按目标宽高）",
-    "孤海外补画板按比例": "孤海-外补画板（按比例）",
-    "孤海外补画板按方向": "孤海-外补画板（按方向）"
+    "孤海外补画板按目标宽高": "Goohai - External Fill Canvas (By Target Width/Height)",
+    "孤海外补画板按比例": "Goohai - External Fill Canvas (By Ratio)",
+    "孤海外补画板按方向": "Goohai - External Fill Canvas (By Direction)"
 }

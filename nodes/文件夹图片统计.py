@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# 孤海文件夹图片统计节点 - 随机种子刷新版
+# Guhai folder image statistics node - random seed refresh version
 import os
 import random
 
@@ -12,21 +12,21 @@ class LoneSeaImageCounter:
             "required": {
                 "folder_path": ("STRING", {"default": "", "multiline": False}),
                 "include_subdirs": ("BOOLEAN", {"default": False,
-                     "label_on": "包含子文件夹",
-                     "label_off": "包含子文件夹"
+                     "label_on": "include_subdirs",
+                     "label_off": "include_subdirs"
                }),
                 "seed": ("INT", {"default": 0, "min": 0, "max": 0xffffffffffffffff}),
             },
         }
 
     RETURN_TYPES = ("INT",)
-    RETURN_NAMES = ("图片数量",)
+    RETURN_NAMES = ("Number of images",)
     FUNCTION = "count_images"
-    CATEGORY = "💧孤海工具箱/文件"
+    CATEGORY = "💧 Goohai Toolbox/File"
 
     def count_images(self, folder_path, include_subdirs, seed):
-        # 随机种子不参与实际计算，仅用于触发刷新
-        # 实际统计逻辑开始
+        # Random seed does not participate in actual calculation, only used to trigger refresh
+        # Actual statistics logic starts
         clean_path = folder_path.strip()
         if not clean_path:
             return (0,)
@@ -41,7 +41,7 @@ class LoneSeaImageCounter:
                     count = sum(1 for entry in entries if entry.is_file() 
                                 and os.path.splitext(entry.name)[1].lower() in IMAGE_EXTS)
         except Exception as e:
-            print(f"【孤海统计】路径错误: {str(e)}")
+            print(f"【GuHai Statistics】Path error: {str(e)}")
             return (0,)
 
         return (count,)
@@ -51,5 +51,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "LoneSeaImageCounter": "📁孤海文件夹图片统计"
+    "LoneSeaImageCounter": "📁 Goohai Folder Image Stats"
 }

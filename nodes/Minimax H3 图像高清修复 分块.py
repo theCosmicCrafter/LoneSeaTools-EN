@@ -362,7 +362,7 @@ class MinimaxH3TiledHiresFix(io.ComfyNode):
                 io.Combo.Input("color_match", options=COLOR_METHODS, default="none", socketless=True),
                 io.Boolean.Input("release_model", default=False, socketless=True,
                                  tooltip="After finishing, unload this node’s model and free VRAM, keeping condition and tile caches; next sampling reloads the model."),
-                io.Combo.Input("lora2", options=loras, default="none", socketless=True, optional=True),
+                io.Combo.Input("LoRA2", options=loras, default="none", socketless=True, optional=True),
                 io.Float.Input("lora2_strength", default=1.0, min=-100.0, max=100.0, step=0.01,
                                socketless=True, optional=True),
                 io.Int.Input("lora_count", default=1, min=0, max=2, socketless=True, optional=True),

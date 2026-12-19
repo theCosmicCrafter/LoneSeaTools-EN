@@ -1,4 +1,4 @@
-"""可视化外补画板：独立处理图像、遮罩和最终输出尺寸。"""
+"""Visualize padding canvas: independently processes image, mask, and final output size."""
 import json
 import math
 
@@ -26,14 +26,14 @@ def _limit_crops(width, height, pads):
 
 
 def _output_geometry(width, height, pads, maximum, multiple):
-    """与前端 outputGeometry 保持一致；有外补时仅裁剪外补区域。"""
+    """Consistent with frontend outputGeometry; crops only the padded area if padding exists."""
     total_w = width + pads[0] + pads[1]
     total_h = height + pads[2] + pads[3]
     scale = min(1, maximum / max(total_w, total_h)) if maximum > 0 else 1
     horizontal = pads[0] + pads[1] > 0
     vertical = pads[2] + pads[3] > 0
     if multiple > 0 and horizontal != vertical:
-        # 没有外补的轴通过统一缩放取整，另一轴只调整外补色块。
+        # For axes without external padding, take integer values via unified scaling; for the other axis, only adjust the external padding color block.
         base = total_h if horizontal else total_w
         target = max(multiple, _nearest(base * scale / multiple) * multiple)
         if maximum > 0 and target / base * max(total_w, total_h) > maximum:
@@ -54,7 +54,7 @@ def _output_geometry(width, height, pads, maximum, multiple):
                     adjustments[first] = -((-delta) // 2)
                     adjustments[second] = delta - adjustments[first]
                 continue
-            # 使用实际整数缩放尺寸计算安全裁剪量，确保不碰原图。
+            # Calculate safe crop amount using actual integer scaled dimensions to ensure no overlap with original image.
             safe_first = math.floor(pads[first] * total / original)
             safe_second = math.floor(pads[second] * total / original)
             minimum = math.ceil((total - safe_first - safe_second) / multiple) * multiple
@@ -73,45 +73,45 @@ def _output_geometry(width, height, pads, maximum, multiple):
     }
 
 
-class 孤海外补画板可视化:
+class guhai_outer_fill_vis:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "单位": (["像素", "百分比"], {"default": "百分比"}),
-                "左": ("INT", {"default": 0, "min": -3000, "max": 3000}),
-                "右": ("INT", {"default": 0, "min": -3000, "max": 3000}),
-                "上": ("INT", {"default": 0, "min": -3000, "max": 3000}),
-                "下": ("INT", {"default": 0, "min": -3000, "max": 3000}),
-                "最大输出长边": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 128}),
-                "整除数": ([0, 8, 16, 32, 64], {"default": 0}),
-                "外补颜色": ("GHCOLOR", {"default": "#808080"}),
+                "image": ("IMAGE",),
+                "unit": (["px", "percent"], {"default": "percent"}),
+                "left": ("INT", {"default": 0, "min": -3000, "max": 3000}),
+                "right": ("INT", {"default": 0, "min": -3000, "max": 3000}),
+                "top": ("INT", {"default": 0, "min": -3000, "max": 3000}),
+                "bottom": ("INT", {"default": 0, "min": -3000, "max": 3000}),
+                "maximum_output_long_edge": ("INT", {"default": 0, "min": 0, "max": 8192, "step": 128}),
+                "divisor": ([0, 8, 16, 32, 64], {"default": 0}),
+                "pad_color": ("GHCOLOR", {"default": "#808080"}),
             },
             "optional": {
-                "遮罩": ("MASK",),
-                "gh_visual_ratio": ("STRING", {"default": "自由比例", "socketless": True}),
+                "mask": ("MASK",),
+                "gh_visual_ratio": ("STRING", {"default": "Free ratio", "socketless": True}),
                 "gh_visual_layout": ("STRING", {"default": "", "socketless": True}),
             },
         }
 
     RETURN_TYPES = ("IMAGE", "MASK", "BOOLEAN")
-    RETURN_NAMES = ("图像", "遮罩", "外补是否存在")
-    FUNCTION = "处理"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("image", "mask", "pad_exists")
+    FUNCTION = "process"
+    CATEGORY = "💧 Goohai Toolbox/Image"
 
-    def 处理(self, 图像, 单位, 左, 右, 上, 下, 最大输出长边, 整除数,
-           遮罩=None, 外补颜色="#808080", gh_visual_ratio="自由比例", gh_visual_layout=""):
-        batch, height, width, channels = 图像.shape
-        raw = [左, 右, 上, 下]
+    def process(self, image, unit, left, right, top, bottom, max_output_long_edge, divisor,
+           mask=None, outer_fill_color="#808080", gh_visual_ratio="Free ratio", gh_visual_layout=""):
+        batch, height, width, channels = image.shape
+        raw = [left, right, top, bottom]
         translated = False
         pads = [int(value * (width if index < 2 else height) / 100)
-                if 单位 == "百分比" else int(value)
+                if unit == "percent" else int(value)
                 for index, value in enumerate(raw)]
         try:
             layout = json.loads(gh_visual_layout)
             exact = layout["pads"]
-            if (layout["signature"] == [width, height, 单位, *raw]
+            if (layout["signature"] == [width, height, unit, *raw]
                     and len(exact) == 4
                     and all(isinstance(v, (int, float)) and math.isfinite(v) for v in exact)):
                 pads = [_nearest(v) for v in exact]
@@ -121,13 +121,13 @@ class 孤海外补画板可视化:
         if not translated:
             pads = _limit_crops(width, height, pads)
         ratios = {"1:1", "2:3", "3:2", "3:4", "4:3", "5:7", "9:16", "16:9", "21:9", "1:2", "2:1"}
-        if not translated and (gh_visual_ratio in ratios or gh_visual_ratio == "原始比例"):
-            rw, rh = (width, height) if gh_visual_ratio == "原始比例" else map(int, gh_visual_ratio.split(":"))
+        if not translated and (gh_visual_ratio in ratios or gh_visual_ratio == "original_ratio"):
+            rw, rh = (width, height) if gh_visual_ratio == "original_ratio" else map(int, gh_visual_ratio.split(":"))
             common = math.gcd(rw, rh)
             rw, rh = rw // common, rh // common
             factor = max((width + pads[0] + pads[1]) / rw,
                          (height + pads[2] + pads[3]) / rh)
-            if gh_visual_ratio != "原始比例":
+            if gh_visual_ratio != "original_ratio":
                 factor = math.ceil(factor)
             for start, end, total in ((0, 1, _nearest(rw * factor) - width), (2, 3, _nearest(rh * factor) - height)):
                 first_crop, second_crop = min(0, pads[start]), min(0, pads[end])
@@ -141,30 +141,30 @@ class 孤海外补画板可视化:
         source_y = min(height, max(0, -pads[2]))
         end_x = min(width, max(0, total_w - pads[0]))
         end_y = min(height, max(0, total_h - pads[2]))
-        source_image = 图像[:, source_y:end_y, source_x:end_x]
+        source_image = image[:, source_y:end_y, source_x:end_x]
         cropped_h, cropped_w = source_image.shape[1:3]
         left, top = min(total_w, max(0, pads[0])), min(total_h, max(0, pads[2]))
         pads = [left, total_w - left - cropped_w, top, total_h - top - cropped_h]
-        geometry = _output_geometry(cropped_w, cropped_h, pads, 最大输出长边, 整除数)
+        geometry = _output_geometry(cropped_w, cropped_h, pads, max_output_long_edge, divisor)
         left, right, top, bottom = pads
-        color = 图像.new_ones(channels)
-        color[:min(3, channels)] = 图像.new_tensor(ImageColor.getrgb(外补颜色)[:min(3, channels)]) / 255
+        color = image.new_ones(channels)
+        color[:min(3, channels)] = image.new_tensor(ImageColor.getrgb(outer_fill_color)[:min(3, channels)]) / 255
         image = color.expand(batch, cropped_h + top + bottom, cropped_w + left + right, channels).clone()
-        if 遮罩 is None:
-            source_mask = 图像.new_zeros((batch, height, width))
+        if mask is None:
+            source_mask = image.new_zeros((batch, height, width))
         else:
-            source_mask = 遮罩.to(device=图像.device, dtype=图像.dtype)
+            source_mask = mask.to(device=image.device, dtype=image.dtype)
             if source_mask.ndim == 2:
                 source_mask = source_mask.unsqueeze(0)
             if source_mask.shape[-2:] != (height, width):
                 source_mask = F.interpolate(source_mask.unsqueeze(1), size=(height, width),
                                             mode="bilinear", align_corners=False).squeeze(1)
-            indices = torch.arange(batch, device=图像.device).clamp(max=source_mask.shape[0] - 1)
+            indices = torch.arange(batch, device=image.device).clamp(max=source_mask.shape[0] - 1)
             source_mask = source_mask[indices]
         source_mask = source_mask[:, source_y:end_y, source_x:end_x]
-        image[:, top:top + cropped_h, left:left + cropped_w] = (source_image if 遮罩 is None else torch.lerp(
+        image[:, top:top + cropped_h, left:left + cropped_w] = (source_image if mask is None else torch.lerp(
             source_image, color, source_mask.clamp(0, 1).unsqueeze(-1)))
-        mask = 图像.new_ones((batch, cropped_h + top + bottom, cropped_w + left + right))
+        mask = image.new_ones((batch, cropped_h + top + bottom, cropped_w + left + right))
         mask[:, top:top + cropped_h, left:left + cropped_w] = source_mask
 
         size = (geometry["scaled_h"], geometry["scaled_w"])
@@ -186,5 +186,5 @@ class 孤海外补画板可视化:
         return image, mask, any(pads)
 
 
-NODE_CLASS_MAPPINGS = {"孤海外补画板可视化": 孤海外补画板可视化}
-NODE_DISPLAY_NAME_MAPPINGS = {"孤海外补画板可视化": "外补画板（可视化）"}
+NODE_CLASS_MAPPINGS = {"孤海外补画板可视化": guhai_outer_fill_vis}
+NODE_DISPLAY_NAME_MAPPINGS = {"孤海外补画板可视化": "External fill canvas (visualization)"}

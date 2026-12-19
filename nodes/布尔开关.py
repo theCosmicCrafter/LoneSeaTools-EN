@@ -1,21 +1,21 @@
 class BoolGuHai:
-    """布尔 孤海 — 带自定义开关 UI 的布尔节点"""
+    """Boolean Goohai — Boolean Node with Custom Switch UI"""
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "开关": ("BOOLEAN", {"default": True}),
+                "switch": ("BOOLEAN", {"default": True}),
             }
         }
 
     RETURN_TYPES = ("BOOLEAN",)
-    RETURN_NAMES = ("布尔",)
+    RETURN_NAMES = ("bool",)
     FUNCTION = "execute"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧 Goohai Toolbox/Logic"
 
-    def execute(self, 开关):
-        return (开关,)
+    def execute(self, switch):
+        return (switch,)
 
 
 NODE_CLASS_MAPPINGS = {
@@ -23,5 +23,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "布尔孤海": "布尔 孤海",
+    "布尔孤海": "Boolean Goohai",
 }

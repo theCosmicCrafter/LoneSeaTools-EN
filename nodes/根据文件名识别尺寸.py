@@ -1,7 +1,7 @@
 import re
 import math
 
-class 孤海根据文件名识别尺寸:
+class guhai_detect_size_by_filename:
     def __init__(self):
         pass
 
@@ -9,94 +9,94 @@ class 孤海根据文件名识别尺寸:
     def INPUT_TYPES(s):
         return {
             "required": {
-                "文件名": ("STRING", {"default": "", "multiline": False}),
-                "尺寸定义": ("STRING", {
+                "filename": ("STRING", {"default": "", "multiline": False}),
+                "size_definition": ("STRING", {
                     "multiline": True, 
-                    "default": "【1寸】2.5x3.5,画布:12.7x8.9\n【2寸】3.5x4.9,画布:8.9x12.7\n【5寸】8.9×12.7，画布:15x10"
+                    "default": "【1 inch】2.5x3.5, Canvas:12.7x8.9\n【2 inch】3.5x4.9, Canvas:8.9x12.7\n【5 inch】8.9×12.7, Canvas:15x10"
                 }),
-                "单位": (["厘米", "像素", "英寸"], {"default": "厘米"}),
-                "分辨率": ("INT", {"default": 300, "min": 72, "max": 5000}),
+                "unit": (["cm", "px", "inch"], {"default": "cm"}),
+                "resolution": ("INT", {"default": 300, "min": 72, "max": 5000}),
             }
         }
 
     RETURN_TYPES = ("FLOAT", "FLOAT", "STRING", "FLOAT", "FLOAT")
-    RETURN_NAMES = ("宽度", "高度", "尺寸名", "画布宽", "画布高")
-    FUNCTION = "处理"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("width", "height", "Size Name", "Canvas Width", "Canvas Height")
+    FUNCTION = "process"
+    CATEGORY = "💧 Goohai Toolbox/Image"
 
-    def 处理(self, 文件名, 尺寸定义, 单位, 分辨率):
-        # 预处理文件名：将中文数字尺寸转换为阿拉伯数字格式
-        中文尺寸映射 = {
-            "一寸": "1寸",
-            "二寸": "2寸",
-            "两寸": "2寸",
-            "三寸": "3寸",
-            "四寸": "4寸",
-            "五寸": "5寸",
-            "六寸": "6寸",
-            "七寸": "7寸"
+    def process(self, filename, size_definition, unit, resolution):
+        # preprocess_filename: convert Chinese numeral sizes to Arabic numeral format
+        chinese_size_mapping = {
+            "1_inch": "1 inch",
+            "two_inch": "2-inch",
+            "2_inch": "2-inch",
+            "3_inch": "3 inch",
+            "4_inch": "4 inch",
+            "five_inch": "5 inch",
+            "six_inch": "6 inch",
+            "7_inch": "7 inch"
         }
         
-        # 创建预处理后的文件名（保留原始文件名不变）
-        预处理文件名 = 文件名
-        for 中文尺寸, 数字尺寸 in 中文尺寸映射.items():
-            if 中文尺寸 in 预处理文件名:
-                预处理文件名 = 预处理文件名.replace(中文尺寸, 数字尺寸)
+        # Create the preprocessed filename (keep original filename unchanged)
+        preprocess_filename = filename
+        for chinese_size, number_size in chinese_size_mapping.items():
+            if chinese_size in preprocess_filename:
+                preprocess_filename = preprocess_filename.replace(chinese_size, number_size)
 
-        # 改进正则表达式以处理更多情况
-        pattern = r'【(.*?)】\s*([\d.]+)\s*[xX×]\s*([\d.]+)\s*(?:[,，]\s*画布\s*[:：=]?\s*([\d.]+)\s*[xX×]\s*([\d.]+))?'
-        匹配结果 = re.findall(pattern, 尺寸定义)
+        # Improve regular expression to handle more cases
+        pattern = r'【(.*?)】\s*([\d.]+)\s*[xX×]\s*([\d.]+)\s*(?:[,，]\s*canvas\s*[:：=]?\s*([\d.]+)\s*[xX×]\s*([\d.]+))?'
+        match_result = re.findall(pattern, size_definition)
         
-        if not 匹配结果:
-            # 尝试不含画布的简化格式
+        if not match_result:
+            # Attempt simplified format without canvas
             pattern = r'【(.*?)】\s*([\d.]+)\s*[xX×]\s*([\d.]+)'
-            匹配结果 = re.findall(pattern, 尺寸定义)
+            match_result = re.findall(pattern, size_definition)
         
-        目标尺寸 = None
-        for 匹配项 in 匹配结果:
-            尺寸名 = 匹配项[0]
-            if 尺寸名 in 预处理文件名:  # 使用预处理后的文件名进行匹配
-                目标尺寸 = 匹配项
+        target_size = None
+        for match_item in match_result:
+            size_name = match_item[0]
+            if size_name in preprocess_filename:  # Use preprocessed filename for matching
+                target_size = match_item
                 break
         
-        if not 目标尺寸:
-            return (0.0, 0.0, "未匹配", 0.0, 0.0)
+        if not target_size:
+            return (0.0, 0.0, "Not matched", 0.0, 0.0)
         
-        # 提取尺寸数据
-        尺寸名 = 目标尺寸[0]
+        # Extract size data
+        size_name = target_size[0]
         try:
-            宽厘米 = float(目标尺寸[1])
-            高厘米 = float(目标尺寸[2])
-            # 如果匹配项长度大于3说明有画布数据
-            有画布数据 = len(目标尺寸) > 3 and 目标尺寸[3] and 目标尺寸[4]
-            画布宽厘米 = float(目标尺寸[3]) if 有画布数据 else 0.0
-            画布高厘米 = float(目标尺寸[4]) if 有画布数据 else 0.0
+            width_cm = float(target_size[1])
+            height_cm = float(target_size[2])
+            # If matched item length > 3, it indicates canvas data
+            has_canvas_data = len(target_size) > 3 and target_size[3] and target_size[4]
+            canvas_width_cm_cn = float(target_size[3]) if has_canvas_data else 0.0
+            canvas_height_cm_cn = float(target_size[4]) if has_canvas_data else 0.0
         except ValueError:
-            return (0.0, 0.0, "格式错误", 0.0, 0.0)
+            return (0.0, 0.0, "Format error", 0.0, 0.0)
         
-        # 单位转换
-        if 单位 == "厘米":
-            宽度, 高度, 画布宽, 画布高 = 宽厘米, 高厘米, 画布宽厘米, 画布高厘米
-        elif 单位 == "英寸":
-            转换系数 = 0.393701  # 厘米转英寸
-            宽度 = 宽厘米 * 转换系数
-            高度 = 高厘米 * 转换系数
-            画布宽 = 画布宽厘米 * 转换系数
-            画布高 = 画布高厘米 * 转换系数
-        elif 单位 == "像素":
-            像素密度 = 分辨率 / 2.54  # 每厘米像素数
-            宽度 = 宽厘米 * 像素密度
-            高度 = 高厘米 * 像素密度
-            画布宽 = 画布宽厘米 * 像素密度
-            画布高 = 画布高厘米 * 像素密度
+        # Unit conversion
+        if unit == "cm":
+            width, height, canvas_width, canvas_height = width_cm, height_cm, canvas_width_cm_cn, canvas_height_cm_cn
+        elif unit == "inch":
+            conversion_coefficient = 0.393701  # cm to inch conversion
+            width = width_cm * conversion_coefficient
+            height = height_cm * conversion_coefficient
+            canvas_width = canvas_width_cm_cn * conversion_coefficient
+            canvas_height = canvas_height_cm_cn * conversion_coefficient
+        elif unit == "px":
+            pixel_density = resolution / 2.54  # Pixels per cm
+            width = width_cm * pixel_density
+            height = height_cm * pixel_density
+            canvas_width = canvas_width_cm_cn * pixel_density
+            canvas_height = canvas_height_cm_cn * pixel_density
         
-        return (宽度, 高度, 尺寸名, 画布宽, 画布高)
+        return (width, height, size_name, canvas_width, canvas_height)
 
-# 节点注册
+# Node registration
 NODE_CLASS_MAPPINGS = {
-    "孤海根据文件名识别尺寸": 孤海根据文件名识别尺寸
+    "孤海根据文件名识别尺寸": guhai_detect_size_by_filename
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "孤海根据文件名识别尺寸": "孤海-根据文件名识别尺寸"
+    "孤海根据文件名识别尺寸": "Goohai - Identify Size by Filename"
 }

@@ -27,7 +27,7 @@ try:
 except ImportError:
     HAS_MEDIAPIPE = False
     USE_NEW_API = False
-    print("错误: 未安装mediapipe，请运行: pip install mediapipe")
+    print("Error: mediapipe not installed, please run: pip install mediapipe")
 
 class GuHaiIDPhotoCrop:
 
@@ -35,51 +35,51 @@ class GuHaiIDPhotoCrop:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "人脸矫正": ("BOOLEAN", {"default": True}),
-                "预设尺寸": ([
-                    "1寸（2.5 x 3.5 厘米）",
-                    "大1寸（3.3 x 4.8 厘米）",
-                    "小2寸（3.5 x 4.5 厘米）",
-                    "2寸（3.5 x 4.9 厘米）",
-                    "大2寸（3.5 x 5.3 厘米）",
-                    "3寸（5.5 x 8.5 厘米）",
-                    "5寸（8.9 x 12.7 厘米）",
-                    "6寸（10.1 x 15.2 厘米）",
-                    "身份证社保（2.6 x 3.2 厘米）",
-                    "驾驶证（2.2 x 3.2 厘米）",
-                    "日签（4.5 x 4.5 厘米）",
-                    "美签（5.1 x 5.1 厘米）",
-                    "研究生考试（3.0 x 4.0 厘米）",
-                    "身份证电子（358 x 441 像素 DPI: 350）",
-                    "普通话考试（390 x 567 像素 DPI: 300）",
-                    "教师资格证（480 x 640 像素 DPI: 300）",
-                    "护士资格证（160 x 210 像素 DPI: 300）",
-                    "司法考试照（413 x 626 像素 DPI: 300）",
-                    "执业医考照（354 x 472 像素 DPI: 300）",
-                    "自定义尺寸"
-                ], {"default": "1寸（2.5 x 3.5 厘米）"}),
-                "自定义宽": ("FLOAT", {"default": 0.00, "min": 0.00, "max": 4096.00, "step": 0.01, "display": "number", "round": 0.01}),
-                "自定义高": ("FLOAT", {"default": 0.00, "min": 0.00, "max": 4096.00, "step": 0.01, "display": "number", "round": 0.01}),
-                "单位": (["厘米", "像素"], {"default": "厘米"}),
+                "image": ("IMAGE",),
+                "face_correction": ("BOOLEAN", {"default": True}),
+                "preset_size": ([
+                    "1-inch (2.5 x 3.5 cm)",
+                    "Large 1-inch (3.3 x 4.8 cm)",
+                    "Small 2-inch (3.5 x 4.5 cm)",
+                    "2 inch (3.5 x 4.9 cm)",
+                    "Large 2-inch (3.5 x 5.3 cm)",
+                    "3 inch (5.5 x 8.5 cm)",
+                    "5 inch (8.9 x 12.7 cm)",
+                    "6 inch (10.1 x 15.2 cm)",
+                    "ID Card Social Security (2.6 x 3.2 cm)",
+                    "Driver's License (2.2 x 3.2 cm)",
+                    "Japanese signature (4.5 x 4.5 cm)",
+                    "US Visa (5.1 x 5.1 cm)",
+                    "Graduate Entrance Exam (3.0 x 4.0 cm)",
+                    "ID Card Electronic (358 x 441 pixels DPI: 350)",
+                    "Mandarin Proficiency Test (390 x 567 pixels DPI: 300)",
+                    "Teacher Qualification Certificate (480 x 640 pixels DPI: 300)",
+                    "Nurse Qualification Certificate (160 x 210 pixels DPI: 300)",
+                    "Judicial Examination Photo (413 x 626 pixels DPI: 300)",
+                    "Medical Practitioner Exam Photo (354 x 472 pixels DPI: 300)",
+                    "custom_size"
+                ], {"default": "1-inch (2.5 x 3.5 cm)"}),
+                "custom_width": ("FLOAT", {"default": 0.00, "min": 0.00, "max": 4096.00, "step": 0.01, "display": "number", "round": 0.01}),
+                "custom_height": ("FLOAT", {"default": 0.00, "min": 0.00, "max": 4096.00, "step": 0.01, "display": "number", "round": 0.01}),
+                "unit": (["cm", "px"], {"default": "cm"}),
                 "DPI": ("INT", {"default": 600, "min": 72, "max": 2000, "step": 1, "display": "number"}),
-                "脸部大小": ("FLOAT", {"default": 0.42, "min": 0.3, "max": 0.8, "step": 0.05, "display": "slider"}),
-                "垂直偏移": ("FLOAT", {"default": 0.38, "min": 0.3, "max": 0.5, "step": 0.05, "display": "slider"}),
-                "尺寸限制": ("INT", {"default": 2000, "min": 512, "max": 5120, "step": 1, "display": "number"}),
-                "填充模式": (["自定义颜色", "边框颜色"], {"default": "边框颜色"}),
+                "face_size": ("FLOAT", {"default": 0.42, "min": 0.3, "max": 0.8, "step": 0.05, "display": "slider"}),
+                "vertical_offset": ("FLOAT", {"default": 0.38, "min": 0.3, "max": 0.5, "step": 0.05, "display": "slider"}),
+                "size_limit": ("INT", {"default": 2000, "min": 512, "max": 5120, "step": 1, "display": "number"}),
+                "fill_mode": (["custom_color", "border_color"], {"default": "border_color"}),
 
 
             },
             "optional": {
-                "自定义填充色": ("GHCOLOR", {"default": "#364254"}),
+                "custom_fill_color": ("GHCOLOR", {"default": "#364254"}),
             }
         }
 
     RETURN_TYPES = ("IMAGE", "BOOLEAN", "MASK", "INT")
-    RETURN_NAMES = ("裁剪后图像", "是否扩图", "扩展遮罩", "DPI")
+    RETURN_NAMES = ("Cropped Image", "Whether to expand image", "expanded_mask", "DPI")
     FUNCTION = "crop_face_idphoto"
-    CATEGORY = "💧孤海工具箱/证件照"
-    DESCRIPTION = "通过mediapipe检测人脸，根据自定义脸部比例和垂直偏移进行证件照裁剪，支持人脸矫正和尺寸控制，不适合人脸占比非常小的全身图。"
+    CATEGORY = "💧 Goohai Toolbox/ID Photo"
+    DESCRIPTION = "Detect faces via mediapipe, crop ID photos based on custom face ratio and vertical offset, support face correction and size control, not suitable for full-body images with very small face proportions."
 
     def __init__(self):
         self.face_landmarker = None
@@ -103,15 +103,15 @@ class GuHaiIDPhotoCrop:
         try:
             def progress_hook(count, block_size, total_size):
                 percent = int(count * block_size * 100 / total_size)
-                sys.stdout.write(f"\r下载进度: {percent}%")
+                sys.stdout.write(f"\rDownload progress: {percent}%")
                 sys.stdout.flush()
 
             urllib.request.urlretrieve(self.model_url, self.model_path, progress_hook)
-            print(f"模型下载完成: {self.model_path}")
+            print(f"Model download completed: {self.model_path}")
             return True
 
         except Exception as e:
-            print(f"错误: 模型下载失败: {e}")
+            print(f"Error: Model download failed: {e}")
             if os.path.exists(self.model_path):
                 os.remove(self.model_path)
             return False
@@ -121,7 +121,7 @@ class GuHaiIDPhotoCrop:
             return False
 
         if not os.path.exists(self.model_path):
-            print(f"错误: 模型文件不存在: {self.model_path}")
+            print(f"Error: Model file does not exist: {self.model_path}")
             return False
 
         try:
@@ -135,7 +135,7 @@ class GuHaiIDPhotoCrop:
             self.face_landmarker = vision.FaceLandmarker.create_from_options(options)
             return True
         except Exception as e:
-            print(f"错误: 初始化FaceLandmarker失败: {e}")
+            print(f"Error: Failed to initialize FaceLandmarker: {e}")
             return False
 
     def initialize_face_mesh(self):
@@ -152,7 +152,7 @@ class GuHaiIDPhotoCrop:
             )
             return True
         except Exception as e:
-            print(f"错误: 初始化FaceMesh失败: {e}")
+            print(f"Error: Failed to initialize FaceMesh: {e}")
             return False
 
     def calculate_polygon_area(self, points):
@@ -241,7 +241,7 @@ class GuHaiIDPhotoCrop:
                     return detected_faces[0]
 
         except Exception as e:
-            print(f"错误: 新API人脸检测错误: {e}")
+            print(f"Error: New API face detection error: {e}")
 
         return None
 
@@ -370,45 +370,45 @@ class GuHaiIDPhotoCrop:
 
     def get_optimized_border_color(self, image_np):
         """
-        修改后的边框颜色采样逻辑：
-        从上边界向下取10个像素高的区域作为采样区域，
-        排除颜色反差较大的颜色后取平均色。
+        Modified border color sampling logic:
+        Take a 10-pixel high region from the top boundary as the sampling area,
+        Calculate the average color after excluding colors with large contrast differences.
         """
         h, w, _ = image_np.shape
 
-        # 确保采样区域高度不超过图像高度
+        # Ensure sampling area height does not exceed image height
         sample_height = min(10, h)
 
-        # 从上边界向下取10个像素高的矩形区域
+        # Take a rectangular area 10 pixels high starting from the top boundary downwards
         top_region = image_np[0:sample_height, :, :]
 
-        # 将采样区域重塑为像素列表
+        # Reshape the sampling region into a list of pixels
         pixels = top_region.reshape(-1, 3)
 
         if len(pixels) == 0:
             return (255, 255, 255)
 
-        # 计算所有像素的平均颜色作为参考
+        # Calculate the average color of all pixels as a reference
         avg_color = np.mean(pixels, axis=0)
 
-        # 计算每个像素与平均颜色的欧氏距离
+        # Calculate the Euclidean distance between each pixel and the average color
         distances = np.sqrt(np.sum((pixels - avg_color) ** 2, axis=1))
 
-        # 计算距离的统计信息
+        # Calculate statistical information of distances
         mean_distance = np.mean(distances)
         std_distance = np.std(distances)
 
-        # 设置阈值：排除距离超过平均值+1.5倍标准差的像素（颜色反差较大的）
+        # Set threshold: exclude pixels with distance exceeding mean + 1.5 * std (colors with higher contrast)
         threshold = mean_distance + 1.5 * std_distance
 
-        # 筛选距离在阈值内的像素
+        # Filter pixels within threshold distance
         valid_pixels = pixels[distances <= threshold]
 
-        # 如果筛选后没有像素，则使用所有像素
+        # If no pixels after filtering, use all pixels
         if len(valid_pixels) == 0:
             valid_pixels = pixels
 
-        # 计算有效像素的平均颜色
+        # Calculate the average color of valid pixels
         avg_r = int(np.mean(valid_pixels[:, 0]))
         avg_g = int(np.mean(valid_pixels[:, 1]))
         avg_b = int(np.mean(valid_pixels[:, 2]))
@@ -436,19 +436,19 @@ class GuHaiIDPhotoCrop:
             pass
         return (255, 255, 255)
 
-    def crop_face_idphoto(self, 图像, 人脸矫正, 填充模式, 脸部大小, 垂直偏移, 单位, 自定义宽, 自定义高, DPI, 尺寸限制, 预设尺寸, 自定义填充色="#364254"):
-        """证件照裁剪主函数"""
+    def crop_face_idphoto(self, image, face_correction, fill_mode, face_size, vertical_offset, unit, custom_width, custom_height, DPI, size_limit, preset_size, custom_fill_color="#364254"):
+        """ID Photo Crop Main Function"""
         if not HAS_MEDIAPIPE:
-            print("错误: mediapipe未安装，请先运行: pip install mediapipe")
-            h, w = 图像.shape[1:3] if len(图像.shape) == 4 else 图像.shape[0:2]
+            print("Error: mediapipe not installed, please run: pip install mediapipe first")
+            h, w = image.shape[1:3] if len(image.shape) == 4 else image.shape[0:2]
             mask = torch.zeros((1, h, w), dtype=torch.float32)
-            return (图像, 0, mask, DPI)
+            return (image, 0, mask, DPI)
 
-        # 转换输入图像
-        if len(图像.shape) == 4:
-            target_tensor = 图像[0]
+        # Convert input image
+        if len(image.shape) == 4:
+            target_tensor = image[0]
         else:
-            target_tensor = 图像
+            target_tensor = image
 
         target_np = (target_tensor.cpu().numpy() * 255.0).astype(np.uint8)
         if len(target_np.shape) == 3 and target_np.shape[2] == 3:
@@ -458,10 +458,10 @@ class GuHaiIDPhotoCrop:
 
         original_h, original_w = target_np_rgb.shape[:2]
 
-        # ===== 步骤0: 尺寸限制缩放 =====
+        # ===== Step 0: Size limit scaling =====
         long_edge = max(original_w, original_h)
-        if long_edge > 尺寸限制:
-            scale_ratio = 尺寸限制 / long_edge
+        if long_edge > size_limit:
+            scale_ratio = size_limit / long_edge
             new_w = int(original_w * scale_ratio)
             new_h = int(original_h * scale_ratio)
 
@@ -471,125 +471,125 @@ class GuHaiIDPhotoCrop:
         else:
             pass
 
-        # 转换为BGR用于人脸检测
+        # Convert to BGR for face detection
         target_np_bgr = cv2.cvtColor(target_np_rgb, cv2.COLOR_RGB2BGR)
 
-        # 检测人脸 (固定使用0.3置信度)
+        # Detect face (fixed confidence 0.3)
         target_face = self.detect_face_with_mesh(target_np_bgr, 0.3)
 
         if target_face is None:
-            print("警告: 未检测到人脸，返回原图。")
+            print("Warning: No face detected, returning original image.")
             h, w = target_np_rgb.shape[0], target_np_rgb.shape[1]
             mask = torch.zeros((1, h, w), dtype=torch.float32)
-            if len(图像.shape) == 3:
-                return (图像.unsqueeze(0), 0, mask, DPI)
+            if len(image.shape) == 3:
+                return (image.unsqueeze(0), 0, mask, DPI)
             else:
-                return (图像, 0, mask, DPI)
+                return (image, 0, mask, DPI)
 
-        # 获取填充颜色
-        if 填充模式 == "自定义颜色":
-            fill_color = self.parse_color(自定义填充色)
+        # Get fill color
+        if fill_mode == "custom_color":
+            fill_color = self.parse_color(custom_fill_color)
         else:
             fill_color = self.get_optimized_border_color(target_np_rgb)
 
-        # ===== 步骤1: 根据预设尺寸处理单位、宽高和DPI =====
-        final_unit = 单位
-        final_width = 自定义宽
-        final_height = 自定义高
+        # ===== Step 1: Process units, width/height and DPI based on preset size =====
+        final_unit = unit
+        final_width = custom_width
+        final_height = custom_height
         final_dpi = DPI
 
-        if 预设尺寸 != "自定义尺寸":
-            # 解析预设字符串，提取尺寸和单位
-            # 示例: "1寸（2.5 x 3.5 厘米）" 或 "身份证电子（358 x 441 像素 DPI: 350）"
+        if preset_size != "custom_size":
+            # Parse preset string, extract size and unit
+            # Example: "1-inch (2.5 x 3.5 cm)" or "ID Card Electronic (358 x 441 pixels DPI: 350)"
             try:
-                # 提取括号内的内容
-                start_idx = 预设尺寸.find('（')
-                end_idx = 预设尺寸.find('）')
+                # Extract content within parentheses
+                start_idx = preset_size.find('（')
+                end_idx = preset_size.find('）')
                 if start_idx != -1 and end_idx != -1:
-                    content = 预设尺寸[start_idx+1:end_idx]
-                    # 判断是厘米还是像素
-                    if '厘米' in content:
-                        # 厘米格式: "2.5 x 3.5 厘米"
-                        parts = content.replace('厘米', '').strip().split('x')
+                    content = preset_size[start_idx+1:end_idx]
+                    # Determine whether centimeters or pixels
+                    if 'cm' in content:
+                        # Centimeter format: "2.5 x 3.5 cm"
+                        parts = content.replace('cm', '').strip().split('x')
                         if len(parts) == 2:
                             final_width = float(parts[0].strip())
                             final_height = float(parts[1].strip())
-                            final_unit = "厘米"
-                            # DPI保持用户输入的final_dpi
-                    elif '像素' in content:
-                        # 像素格式: "358 x 441 像素 DPI: 350"
-                        # 先分离像素部分和DPI部分
-                        pixel_part = content.split('像素')[0].strip()  # "358 x 441"
+                            final_unit = "cm"
+                            # DPI keeps the user-input final_dpi
+                    elif 'px' in content:
+                        # Pixel format: "358 x 441 pixels DPI: 350"
+                        # First separate pixel part and DPI part
+                        pixel_part = content.split('px')[0].strip()  # "358 x 441"
                         dpi_part = content.split('DPI:')[-1].strip() if 'DPI:' in content else "300"  # "350"
 
                         parts = pixel_part.split('x')
                         if len(parts) == 2:
                             final_width = float(parts[0].strip())
                             final_height = float(parts[1].strip())
-                            final_unit = "像素"
-                            final_dpi = int(dpi_part)  # 使用预设的DPI，忽略用户输入的DPI
+                            final_unit = "px"
+                            final_dpi = int(dpi_part)  # Use preset DPI, ignore user input DPI
             except Exception as e:
-                print(f"警告: 解析预设尺寸失败，使用自定义尺寸。错误: {e}")
-                # 如果解析失败，保持用户输入的值不变
+                print(f"Warning: Failed to parse preset size, using custom size. Error: {e}")
+                # If parsing fails, keep user input value unchanged
 
-        # 计算输出图像尺寸（像素）
-        if final_unit == "厘米":
+        # Calculate the output image size (pixels)
+        if final_unit == "cm":
             output_width_px = int(round(final_width * final_dpi / 2.54))
             output_height_px = int(round(final_height * final_dpi / 2.54))
-        else:  # 像素
+        else:  # pixels
             output_width_px = int(final_width)
             output_height_px = int(final_height)
 
-        # 获取关键点
+        # Get keypoints
         keypoints = target_face["keypoints"]
 
-        # 获取双眼中心点
+        # Get eye center points
         if len(keypoints) >= 2:
             left_eye = keypoints[1]
             right_eye = keypoints[0]
             eyes_center_x = (left_eye[0] + right_eye[0]) // 2
             eyes_center_y = (left_eye[1] + right_eye[1]) // 2
-            target_angle = self.calculate_rotation_angle(keypoints) if 人脸矫正 else 0
+            target_angle = self.calculate_rotation_angle(keypoints) if face_correction else 0
         else:
             eyes_center_x, eyes_center_y = target_face["center"]
             target_angle = 0
-            print("警告: 无法获取双眼关键点，跳过人脸矫正。")
+            print("Warning: Unable to retrieve bilateral key points, skipping face correction.")
 
-        # 转换为PIL图像
+        # Convert to PIL
         target_pil = Image.fromarray(target_np_rgb)
         current_w, current_h = target_pil.size
 
-        # 计算裁剪框尺寸
+        # Calculate the cropping box size
         face_width = target_face["face_width"]
-        crop_width = int(face_width / 脸部大小)
+        crop_width = int(face_width / face_size)
         crop_height = int(crop_width * (output_height_px / output_width_px))
 
-        # ===== 核心：以双眼中心为旋转中心 =====
+        # ===== Core: Use the center of both eyes as the rotation center =====
         if abs(target_angle) > 0.1:
-            # 画布大小 = 尺寸限制后的对角线长度 + 200
+            # Canvas size = diagonal length after dimension limit + 200
             diagonal = math.sqrt(current_w**2 + current_h**2)
             canvas_size = int(diagonal) + 200
 
-            # 创建画布
+            # Create canvas
             if target_pil.mode == 'RGBA':
                 canvas = Image.new('RGBA', (canvas_size, canvas_size), (0, 0, 0, 0))
             else:
                 canvas = Image.new('RGB', (canvas_size, canvas_size), fill_color)
 
-            # 将原图放置在画布上，使眼睛中心点位于画布中心
+            # Place original image on canvas so eye center is at canvas center
             paste_x = canvas_size // 2 - eyes_center_x
             paste_y = canvas_size // 2 - eyes_center_y
             canvas.paste(target_pil, (paste_x, paste_y))
 
-            # 创建原图区域mask（255=原图区域，0=填充区域）
+            # Create original image area mask (255=original image area, 0=fill_area)
             original_mask = np.zeros((canvas_size, canvas_size), dtype=np.uint8)
             original_mask[paste_y:paste_y+current_h, paste_x:paste_x+current_w] = 255
 
-            # 旋转中心 = 画布中心 = 眼睛中心点
+            # Rotation center = canvas center = eye center point
             canvas_center_x = canvas_size // 2
             canvas_center_y = canvas_size // 2
 
-            # 旋转图像（以眼睛中心点为旋转中心）
+            # Rotate image (using eye center point as rotation center)
             rotated_canvas = canvas.rotate(
                 -target_angle,
                 center=(canvas_center_x, canvas_center_y),
@@ -598,7 +598,7 @@ class GuHaiIDPhotoCrop:
                 fillcolor=fill_color
             )
 
-            # 旋转mask
+            # Rotate mask
             original_mask_pil = Image.fromarray(original_mask, mode='L')
             rotated_mask = original_mask_pil.rotate(
                 -target_angle,
@@ -608,17 +608,17 @@ class GuHaiIDPhotoCrop:
                 fillcolor=0
             )
 
-            # 二值化mask确保清晰边界
+            # Binarize mask to ensure clear boundaries
             rotated_mask_array = np.array(rotated_mask)
             rotated_mask_array = (rotated_mask_array > 127).astype(np.uint8) * 255
 
-            # 旋转后，眼睛中心点仍然在画布中心
+            # After rotation, eye center point remains at canvas center
             current_image = rotated_canvas
             current_mask = rotated_mask_array
             current_eyes_x = canvas_center_x
             current_eyes_y = canvas_center_y
         else:
-            # 不旋转
+            # No rotation
             current_image = target_pil
             current_mask = np.ones((current_h, current_w), dtype=np.uint8) * 255
             current_eyes_x = eyes_center_x
@@ -626,11 +626,11 @@ class GuHaiIDPhotoCrop:
 
         current_w, current_h = current_image.size
 
-        # 计算裁剪位置
+        # Calculate the cropping position
         crop_x = current_eyes_x - crop_width // 2
-        crop_y = current_eyes_y - int(垂直偏移 * crop_height)
+        crop_y = current_eyes_y - int(vertical_offset * crop_height)
 
-        # 检查是否需要扩展画布
+        # Check if canvas expansion is needed
         left_expand = max(0, -crop_x)
         right_expand = max(0, crop_x + crop_width - current_w)
         top_expand = max(0, -crop_y)
@@ -639,7 +639,7 @@ class GuHaiIDPhotoCrop:
         need_expansion = (left_expand > 0 or right_expand > 0 or top_expand > 0 or bottom_expand > 0)
 
         if need_expansion:
-            # 对称扩展
+            # Symmetric expansion
             expand_x = max(left_expand, right_expand)
             expand_y = max(top_expand, bottom_expand)
 
@@ -663,23 +663,23 @@ class GuHaiIDPhotoCrop:
 
         current_w, current_h = current_image.size
 
-        # 确保裁剪框在图像范围内
+        # Ensure crop box is within image bounds
         crop_x = current_eyes_x - crop_width // 2
-        crop_y = current_eyes_y - int(垂直偏移 * crop_height)
+        crop_y = current_eyes_y - int(vertical_offset * crop_height)
         crop_x = max(0, min(current_w - crop_width, crop_x))
         crop_y = max(0, min(current_h - crop_height, crop_y))
 
-        # 执行裁剪
+        # Execute cropping
         cropped_image = current_image.crop((crop_x, crop_y, crop_x + crop_width, crop_y + crop_height))
         cropped_mask = current_mask[crop_y:crop_y+crop_height, crop_x:crop_x+crop_width]
 
-        # 生成最终mask：原图区域=0（黑色），填充区域=1（白色）
+        # Generate final mask: original image area=0 (black), fill_area=1 (white)
         final_mask_array = (cropped_mask < 128).astype(np.float32)
 
-        # 检查是否有填充
+        # Check if there is padding
         has_expansion = 1 if np.any(final_mask_array > 0.5) else 0
 
-        # 缩放到输出尺寸
+        # Scale to output size
         if cropped_image.size != (output_width_px, output_height_px):
             result_pil = cropped_image.resize((output_width_px, output_height_px), Image.Resampling.LANCZOS)
             final_mask_pil = Image.fromarray((final_mask_array * 255).astype(np.uint8), mode='L')
@@ -688,10 +688,10 @@ class GuHaiIDPhotoCrop:
             result_pil = cropped_image
             final_mask_pil = Image.fromarray((final_mask_array * 255).astype(np.uint8), mode='L')
 
-        # 处理RGBA图像
+        # Process RGBA image
         if result_pil.mode == 'RGBA':
-            if 填充模式 == "自定义颜色":
-                bg_color = self.parse_color(自定义填充色)
+            if fill_mode == "custom_color":
+                bg_color = self.parse_color(custom_fill_color)
             else:
                 bg_color = self.get_optimized_border_color(target_np_rgb)
 
@@ -703,7 +703,7 @@ class GuHaiIDPhotoCrop:
             mask_array = np.ones((result_pil.size[1], result_pil.size[0]), dtype=np.float32)
             final_mask_pil = Image.fromarray((mask_array * 255).astype(np.uint8), mode='L')
 
-        # 转换为tensor
+        # Convert to tensor
         result_np = np.array(result_pil).astype(np.float32) / 255.0
         result_tensor = torch.from_numpy(result_np)[None, ...]
 
@@ -713,11 +713,11 @@ class GuHaiIDPhotoCrop:
         return (result_tensor, has_expansion, mask_tensor, final_dpi)
 
 
-# 节点注册
+# Node registration
 NODE_CLASS_MAPPINGS = {
     "GuHai_IDPhotoCrop": GuHaiIDPhotoCrop
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuHai_IDPhotoCrop": "孤海-证件照裁剪"
+    "GuHai_IDPhotoCrop": "Goohai - ID Photo Crop"
 }

@@ -1,5 +1,5 @@
 class IgnoreGroupsGuHai:
-    """忽略多组 孤海 — 通过开关控制工作流中各编组的忽略/旁路状态"""
+    """Ignore multiple Goohai - Control ignore/bypass status of groups in workflow via switch"""
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -7,7 +7,7 @@ class IgnoreGroupsGuHai:
 
     RETURN_TYPES = ()
     FUNCTION = "execute"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧 Goohai Toolbox/Logic"
     OUTPUT_NODE = True
 
     def execute(self):
@@ -19,5 +19,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "忽略多组孤海": "忽略多组 孤海",
+    "忽略多组孤海": "Ignore Multiple Groups Goohai",
 }

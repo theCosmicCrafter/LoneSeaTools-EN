@@ -10,44 +10,44 @@ class GuHaiCreateAutoFolder:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图片路径": ("STRING", {"default": ""}),
-                "输入路径": ("STRING", {"default": ""}),
-                "输出路径": ("STRING", {"default": ""}),
+                "image_path": ("STRING", {"default": ""}),
+                "input_path": ("STRING", {"default": ""}),
+                "output_path": ("STRING", {"default": ""}),
             }
         }
 
     RETURN_TYPES = ("STRING",)
     RETURN_NAMES = ("output_path",)
     FUNCTION = "create_folder"
-    CATEGORY = "💧孤海工具箱/文件"
+    CATEGORY = "💧 Goohai Toolbox/File"
 
     def get_separator(self, path_str):
-        """根据路径字符串确定分隔符"""
+        """Determine separator based on path string"""
         return '\\' if '\\' in path_str else '/'
 
     def normalize_path(self, path_str, separator):
-        """统一路径分隔符并处理空值"""
+        """Unified path separator and handle null values"""
         if not path_str:
             return ""
         return path_str.replace('/', separator).replace('\\', separator).rstrip(separator)
 
-    def create_folder(self, 图片路径, 输入路径, 输出路径):
-        # 确定使用的分隔符
-        sep = self.get_separator(图片路径) if 图片路径 else self.get_separator(输入路径)
+    def create_folder(self, img_path, input_path, output_path):
+        # Determine the separator to use
+        sep = self.get_separator(img_path) if img_path else self.get_separator(input_path)
 
-        # 标准化所有路径
-        a = self.normalize_path(图片路径, sep)
-        b = self.normalize_path(输入路径, sep)
-        c = self.normalize_path(输出路径, sep)
+        # Normalize all paths
+        a = self.normalize_path(img_path, sep)
+        b = self.normalize_path(input_path, sep)
+        c = self.normalize_path(output_path, sep)
 
-        # 处理边界情况
+        # Process edge cases
         if not a or not b or not c:
             return (c + sep,)
 
-        # 构造比较路径
+        # Construct comparison path
         compare_b = b + sep if b and not b.endswith(sep) else b
         
-        # 计算相对路径
+        # Calculate the relative path
         if a.startswith(compare_b):
             relative_path = a[len(compare_b):]
         elif a == b:
@@ -55,22 +55,22 @@ class GuHaiCreateAutoFolder:
         else:
             return (c + sep,)
 
-        # 构造完整输出路径
+        # Construct complete output path
         final_path = sep.join([c, relative_path]) if relative_path else c
 
-        # 转换系统路径格式并创建目录
+        # Convert system path format and create directory
         system_path = final_path.replace(sep, os.sep)
         Path(system_path).mkdir(parents=True, exist_ok=True)
 
-        # 统一输出路径格式
+        # Unify output path format
         formatted_path = final_path.replace('/', sep).replace('\\', sep)
         return (formatted_path + (sep if not formatted_path else ""), )
 
-# 节点注册
+# Node registration
 NODE_CLASS_MAPPINGS = {
     "GuHaiCreateAutoFolder": GuHaiCreateAutoFolder
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuHaiCreateAutoFolder": "孤海自动新建文件夹"
+    "GuHaiCreateAutoFolder": "Goohai Auto New Folder"
 }

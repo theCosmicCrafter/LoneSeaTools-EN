@@ -60,10 +60,10 @@ TRANSPARENT_PREFIX = "This is an RGBA image with transparency. "
 TRANSPARENT_SUFFIX = " The image has alpha channel and the background is transparent."
 DEFAULT_MAX_OUTPUT_TOKENS = 2048
 _MMPROJ_VRAM_HEADROOM = 1.25
-UNLOAD_AUTO = "自动"
-UNLOAD_KEEP = "保持加载"
-UNLOAD_AFTER = "运行后自动卸载"
-UNLOAD_BEFORE_AFTER = "运行前后自动卸载"
+UNLOAD_AUTO = "Auto"
+UNLOAD_KEEP = "Keep Loading"
+UNLOAD_AFTER = "Auto Unload After Run"
+UNLOAD_BEFORE_AFTER = "Auto Unload Before/After Run"
 
 
 def _load_resource_module(name: str, filename: str):
@@ -98,7 +98,7 @@ REVERSE_SYSTEM_PROMPT = _REVERSE_BASE_PROMPT + "\n\n" + _REVERSE_PROMPT
 
 
 def _language_override_text(language: str, user_prompt: str) -> str:
-    if language == "中文":
+    if language == "chinese":
         return "Chinese"
     if language == "English":
         return "English"
@@ -112,11 +112,11 @@ def _selected_output_language(language: str, user_prompt: str) -> str:
 def _final_language_directive(selected: str) -> str:
     if selected == "Chinese":
         return (
-            "\n\nFINAL OUTPUT LANGUAGE — 中文：`rewritten_prompt`中的描述性正文必须全部使用中文，"
-            "不要沿用系统提示词、skill、示例或用户输入中的英文描述。"
-            "保持完整的细节和描述长度，不要为了使用中文而缩写或概括。"
-            "仅专有名词、标准单位和必须出现在画面中的原文可以保留原样；"
-            "图像引用标签及JSON字段名保持不变。只输出要求的JSON，不要解释。"
+            "\n\nFINAL OUTPUT LANGUAGE — Chinese: The descriptive body in `rewritten_prompt` must be entirely in Chinese,"
+            "Do not follow English descriptions from system prompts, skills, examples, or user input."
+            "Maintain complete details and description length, do not abbreviate or summarize for the sake of using Chinese."
+            "Only proper nouns, standard units, and original text that must appear in the image can be kept as is;"
+            "Image reference tags and JSON field names remain unchanged. Output only the required JSON, do not explain."
         )
     return (
         "\n\nFINAL OUTPUT LANGUAGE — English: Write all descriptive prose in "
@@ -137,7 +137,7 @@ def _wrap_user_prompt_for_language(
     image_count: int = 0,
     reverse_mode: bool = False,
 ) -> str:
-    selected = "Chinese" if (reverse_mode and language == "自动") else _selected_output_language(language, original_user_prompt)
+    selected = "Chinese" if (reverse_mode and language == "Auto") else _selected_output_language(language, original_user_prompt)
     image_text_rule = (
         "Keep exact text that must visibly appear in the image in the requested "
         "original language and characters; this exception applies only to that "
@@ -161,7 +161,7 @@ def _wrap_user_prompt_for_language(
             "background only. Do not include any contradictory background or scene "
             "description, including sky, clouds, cloud layers, horizon, landscape, "
             "walls, floors, rooms, tables, backdrops, gradients, or background colors. "
-            "最终输出透明背景，不要出现任何与透明背景矛盾的背景描述。"
+            "Final Output Transparent Background, Do Not Include Any Background Descriptions Contradicting Transparency."
         )
     image_reference_directive = ""
     if image_count and not reverse_mode:
@@ -294,7 +294,7 @@ def _rewrite_language_rules(
     transparent_background: bool = False,
     reverse_mode: bool = False,
 ) -> str:
-    selected = "Chinese" if (reverse_mode and language == "自动") else _language_override_text(language, user_prompt)
+    selected = "Chinese" if (reverse_mode and language == "Auto") else _language_override_text(language, user_prompt)
     i2i_a = r"\*\*\(A\) Language of the rewritten prompt's DESCRIPTIVE prose.*?(?=\n\s*\*\*\(B\) Language of the TEXT THAT WILL BE RENDERED INTO THE OUTPUT IMAGE)"
     if re.search(i2i_a, prompt, flags=re.DOTALL):
         prompt = re.sub(
@@ -353,8 +353,8 @@ def _rewrite_language_rules(
     if reverse_mode:
         if selected == "Chinese":
             language_rule = (
-                "硬性要求：`rewritten_prompt`字段中的描述性文字必须全部使用中文，"
-                "仅画面中真实存在的文字可以保留原文。"
+                "Hard requirement: Descriptive text in the `rewritten_prompt` field must be entirely in Chinese,"
+                "Only Text Actually Present in the Image Can Retain Original Text."
             )
         else:
             language_rule = (
@@ -391,10 +391,10 @@ def _rewrite_language_rules(
 def _protect_colored_background_terms(text: str, protected: list[str]) -> str:
     value = text
     zh_term = re.compile(
-        rf"(?:纯净的|均匀的|均匀纯净的|浅色的|深色的|纯色的|纯|浅|深)?"
-        rf"(?:{_BACKGROUND_COLORS_ZH})色?"
+        rf"(?:pure|uniform|uniformly pure|light-colored|dark-colored|solid-colored|solid|light|dark)?"
+        rf"(?:{_BACKGROUND_COLORS_ZH})color?"
         rf"[\u4e00-\u9fffA-Za-z-]{{0,6}}"
-        rf"(?:背景|背景色|背景颜色|背景板|背景布|背景区域)"
+        rf"(?:background|bg_color|background_color|background_board|background_cloth|background_area)"
     )
     en_term = re.compile(
         rf"(?:{_BACKGROUND_COLORS_EN})(?:\s+[\w-]+){{0,4}}\s+"
@@ -422,15 +422,15 @@ def _restore_protected_background_terms(text: str, protected: list[str]) -> str:
 def _rewrite_background_edit_targets(text: str, protected: list[str]) -> str:
     value = str(text or "")
     zh_action = re.compile(
-        r"(?P<head>(?:请\s*)?(?:把|将)\s*[^，。；\n]*?"
-        r"(?:背景|背景色|背景颜色|背景板|背景布|背景区域)"
-        r"[^，。；\n]*?(?:改为|改成|换成|替换为|替换成|变为|变成|设置为|设为)\s*)"
+        r"(?P<head>(?:please\s*)?(?:put|take)\s*[^，。；\n]*?"
+        r"(?:background|bg_color|background_color|background_board|background_cloth|background_area)"
+        r"[^，。；\n]*?(?:change to|replace with|become|set as)\s*)"
         r"(?P<target>[^，。；\n]+)"
     )
 
     def rewrite_zh(match: re.Match[str]) -> str:
         head = _protect_colored_background_terms(match.group("head"), protected)
-        return head + "透明背景"
+        return head + "Transparent Background"
 
     value = zh_action.sub(rewrite_zh, value)
 
@@ -453,19 +453,19 @@ def _rewrite_direct_background_descriptions(text: str) -> str:
     value = text
 
     zh_clause = re.compile(
-        rf"背景(?:颜色)?\s*(?:是|为|呈|：|:)\s*"
-        rf"[^，。；\n]*?(?:{_BACKGROUND_COLORS_ZH})色?"
+        rf"background(?:color)?\s*(?:is|is|appears as|：|:)\s*"
+        rf"[^，。；\n]*?(?:{_BACKGROUND_COLORS_ZH})color?"
         rf"[^，。；\n]*?(?=[，。；\n]|$)"
     )
-    value = zh_clause.sub("背景为透明", value)
+    value = zh_clause.sub("Transparent background", value)
 
     zh_phrase = re.compile(
-        rf"(?:纯净的|均匀的|均匀纯净的|浅色的|深色的|纯色的|纯|浅|深)?"
-        rf"(?:{_BACKGROUND_COLORS_ZH})色?"
+        rf"(?:pure|uniform|uniformly pure|light-colored|dark-colored|solid-colored|solid|light|dark)?"
+        rf"(?:{_BACKGROUND_COLORS_ZH})color?"
         rf"[\u4e00-\u9fffA-Za-z-]{{0,6}}"
-        rf"(?:背景|背景色|背景颜色|背景板|背景布|背景区域)"
+        rf"(?:background|bg_color|background_color|background_board|background_cloth|background_area)"
     )
-    value = zh_phrase.sub("透明背景", value)
+    value = zh_phrase.sub("Transparent Background", value)
 
     en_clause = re.compile(
         rf"\b(?:the\s+)?background(?:\s+color)?\s+"
@@ -519,13 +519,13 @@ def collect_images(inputs: dict[str, object]) -> list[torch.Tensor]:
     for name, value in inputs.items():
         match = re.search(r"(\d+)$", str(name))
         normalized_name = str(name).casefold().replace("_", "")
-        if match and (normalized_name.startswith("image") or normalized_name.startswith("图像")):
+        if match and (normalized_name.startswith("image") or normalized_name.startswith("image")):
             indexed.append((int(match.group(1)), value))
     images: list[torch.Tensor] = []
     for _, value in sorted(indexed):
         images.extend(_tensor_images(value))
     if len(images) > 10:
-        raise ValueError("Qwen image 2.1 提示词优化：图像总数超过 10 张。")
+        raise ValueError("Qwen image 2.1 prompt optimization: Total number of images exceeds 10.")
     return images
 
 
@@ -554,10 +554,10 @@ def _parse_json(text: str) -> dict[str, object]:
     except Exception as exc:
         match = re.search(r"\{.*\}", clean, flags=re.DOTALL)
         if not match:
-            raise ValueError(f"模型没有返回有效 JSON：{clean[:500]}") from exc
+            raise ValueError(f"Model did not return valid JSON: {clean[:500]}") from exc
         result = json.loads(match.group(0))
     if not isinstance(result, dict):
-        raise ValueError("模型 JSON 返回值不是对象。")
+        raise ValueError("Model JSON return value is not an object.")
     return result
 
 
@@ -569,12 +569,12 @@ def _normalize_result(result: dict[str, object], editing_mode: bool) -> dict[str
     if editing_mode:
         normalized["ratio_follow"] = str(result.get("ratio_follow", "") or "").strip()
     if not normalized["rewritten_prompt"]:
-        raise ValueError("模型返回的 rewritten_prompt 为空。")
+        raise ValueError("The rewritten_prompt returned by the model is empty.")
     return normalized
 
 
 _BACKGROUND_COLORS_ZH = (
-    "黑|白|灰|红|橙|黄|绿|青|蓝|紫|粉|棕|褐|米|金|银|彩色|多彩|有色"
+    "Black|White|Gray|Red|Orange|Yellow|Green|Cyan|Blue|Purple|Pink|Brown|Dark Brown|Beige|Gold|Silver|Colorful|Multicolor|Colored"
 )
 _BACKGROUND_COLORS_EN = (
     "black|white|gray|grey|red|orange|yellow|green|cyan|blue|purple|violet|"
@@ -593,7 +593,7 @@ def _force_transparent_background_text(text: str) -> str:
     value = _rewrite_direct_background_descriptions(value)
     value = _restore_protected_background_terms(value, protected)
     value = _remove_transparent_background_residue(value)
-    value = re.sub(r"背景为透明背景", "背景为透明", value)
+    value = re.sub(r"Background is transparent background", "Transparent background", value)
     value = re.sub(
         r"transparent background with (?:a |an |the )?(?:"
         + _BACKGROUND_COLORS_EN
@@ -606,9 +606,9 @@ def _force_transparent_background_text(text: str) -> str:
 
 
 _TRANSPARENT_RESIDUE_ZH = (
-    "天空|云层|云朵|云彩|积云|白云|乌云|地平线|风景|景色|"
-    "墙面|墙壁|地面|地板|桌面|房间|室内|户外|背景板|背景布|"
-    "渐变背景|背景渐变"
+    "Sky|Clouds|Cloud|Clouds|Cumulus|White Cloud|Dark Cloud|Horizon|Scenery|View|"
+    "Wall|Walls|Floor|Floors|Tabletop|Room|Indoor|Outdoor|Backdrop|Backdrop Cloth|"
+    "Gradient Background | Background Gradient"
 )
 _TRANSPARENT_RESIDUE_EN = (
     "sky|clouds?|cloud layer|cloudscape|horizon|landscape|scenery|"
@@ -779,7 +779,7 @@ class QwenImageRuntime:
             return
         free, _ = cls._memory_snapshot()
         required = cls._estimated_model_memory(model_path, mmproj_path)
-        # Even with “保持加载”, clear other ComfyUI models when the requested
+        # Even with “Keep Loaded”, clear other ComfyUI models when the requested
         # Qwen model cannot fit. Otherwise llama.cpp may leave layers on CPU.
         should_release_models = unload_mode == UNLOAD_BEFORE_AFTER
         should_release_models = should_release_models or (
@@ -798,7 +798,7 @@ class QwenImageRuntime:
         context_size: int,
     ):
         if Llama is None:
-            raise RuntimeError(f"llama-cpp-python 不可用：{_LLAMA_IMPORT_ERROR}")
+            raise RuntimeError(f"llama-cpp-python is unavailable: {_LLAMA_IMPORT_ERROR}")
         signature = (
             os.path.abspath(model_path),
             os.path.abspath(mmproj_path) if mmproj_path else "",
@@ -819,7 +819,7 @@ class QwenImageRuntime:
             mtmd_use_gpu = cls._mtmd_use_gpu(model_path, mmproj_path)
             if mmproj_path:
                 if Qwen35ChatHandler is None:
-                    raise RuntimeError("当前 llama-cpp-python 没有 Qwen35ChatHandler。")
+                    raise RuntimeError("Current llama-cpp-python has no Qwen35ChatHandler.")
                 handler = Qwen35ChatHandler(
                     mmproj_path=mmproj_path,
                     use_gpu=mtmd_use_gpu,
@@ -867,7 +867,7 @@ class QwenImageRuntime:
         unload: bool = False,
         unload_mode: str | None = None,
         reverse_mode: bool = False,
-        output_language: str = "自动",
+        output_language: str = "Auto",
         original_user_prompt: str = "",
         transparent_background: bool = False,
     ) -> dict[str, object]:
@@ -911,7 +911,7 @@ class QwenImageRuntime:
                     "image_url": {"url": _image_data_url(image, image_max_size)},
                 })
             if vision_mode:
-                selected = "Chinese" if (reverse_mode and output_language == "自动") else _selected_output_language(output_language, original_user_prompt)
+                selected = "Chinese" if (reverse_mode and output_language == "Auto") else _selected_output_language(output_language, original_user_prompt)
                 content.append({"type": "text", "text": _final_language_directive(selected)})
             encoded_at = time.perf_counter()
             messages = [
@@ -1033,7 +1033,7 @@ def append_transparency(prompt: str, enabled: bool) -> str:
 def prompt_text_from_result(result: dict[str, object], transparency: bool) -> str:
     prompt = str(result.get("rewritten_prompt", "")).strip()
     if not prompt:
-        raise ValueError("模型返回的 rewritten_prompt 为空。")
+        raise ValueError("The rewritten_prompt returned by the model is empty.")
     return append_transparency(prompt, transparency)
 
 
@@ -1059,7 +1059,7 @@ def reverse_prompt_instruction(transparent_background: bool = False) -> str:
             " Ignore the reference image's opaque or colored background and do not describe "
             "sky, clouds, cloud layers, scenery, walls, floors, rooms, landscapes, or any "
             "other environmental background. The final output must use only a fully "
-            "transparent background. FINAL RULE: 最终输出透明背景，不要出现任何与透明背景 "
-            "矛盾的背景描述。"
+            "transparent background. FINAL RULE: Final output transparent background, do not appear any text related to transparent background"
+            "Contradictory Background Description."
         )
     return instruction

@@ -6,7 +6,7 @@ from comfy.ldm.seedvr.constants import CIELAB_DELTA, CIELAB_KAPPA
 from comfy_api.latest import io
 
 
-METHODS = ["精确", "wavelet", "LAB", "adain", "mkl", "hm", "reinhard", "mvgd", "hm-mvgd-hm", "hm-mkl-hm"]
+METHODS = ["exact", "wavelet", "LAB", "adain", "mkl", "hm", "reinhard", "mvgd", "hm-mvgd-hm", "hm-mkl-hm"]
 
 
 def _lab(pixels, inverse=False):
@@ -93,7 +93,7 @@ def _match_pixels(source, reference, method):
         matched = _histogram_match(source, reference)
         matched = _covariance_match(matched, reference, method.split("-")[1])
         return _histogram_match(matched, reference)
-    raise ValueError(f"不支持的颜色匹配方法：{method}")
+    raise ValueError(f"Unsupported color matching method: {method}")
 
 
 def _mask(mask, index, image):
@@ -321,64 +321,64 @@ def _local_match(source, reference, mask, ref_mask):
     return _local_color_fit(source, reference, mask, ref_mask), bounds
 
 
-class 图像颜色匹配(io.ComfyNode):
+class image_color_match(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         return io.Schema(
             node_id="💧图像颜色匹配",
-            display_name="💧图像颜色匹配",
-            category="💧孤海工具箱/颜色",
+            display_name="💧 image color matching",
+            category="💧 Goohai Toolbox/Color",
             inputs=[
-                io.Image.Input("目标图像"),
-                io.Image.Input("参考图像", lazy=True),
-                io.Mask.Input("遮罩", optional=True, lazy=True,
-                              tooltip="遮罩以0.5为阈值二值化后取样；最终合成使用原遮罩并向内追加5像素羽化，遮罩外保持原色。"),
-                io.Boolean.Input("启用", default=True),
-                io.Combo.Input("方法", options=METHODS, default="精确",
-                               tooltip="精确：同图颜色优先还原，按大轮廓校正轻微平移、缩放和拉伸，不对局部细节变形。统一使用平滑局部颜色变换，保留目标图结构、纹理和去噪效果。"),
+                io.Image.Input("Target Image"),
+                io.Image.Input("reference", lazy=True),
+                io.Mask.Input("mask", optional=True, lazy=True,
+                              tooltip="Sample after binarizing mask with threshold 0.5; final compositing uses original mask with additional 5px feathering inward, keeping original colors outside the mask."),
+                io.Boolean.Input("Enable", default=True),
+                io.Combo.Input("Method", options=METHODS, default="exact",
+                               tooltip="Precise: Prioritize restoring colors from the same image, correct slight translation, scaling, and stretching by large contours, do not deform local details. Uniformly use smooth local color transformation, preserving target image structure, texture, and denoising effects."),
             ],
-            outputs=[io.Image.Output("图像")],
+            outputs=[io.Image.Output("image")],
             is_output_node=False,
         )
 
     @classmethod
-    def check_lazy_status(cls, 启用=True, 参考图像=None, **kwargs):
-        if not 启用:
+    def check_lazy_status(cls, enabled=True, reference_image=None, **kwargs):
+        if not enabled:
             return []
-        required = ["参考图像"] if 参考图像 is None else []
-        if "遮罩" in kwargs and kwargs["遮罩"] is None:
-            required.append("遮罩")
+        required = ["reference"] if reference_image is None else []
+        if "mask" in kwargs and kwargs["mask"] is None:
+            required.append("mask")
         return required
 
     @classmethod
-    def execute(cls, 参考图像, 目标图像, 方法, 遮罩=None, 启用=True):
-        if not 启用:
-            return io.NodeOutput(目标图像)
-        output = 目标图像.clone()
-        for index in range(目标图像.shape[0]):
-            source = 目标图像[index, ..., :3].to(dtype=torch.float32)
-            reference = 参考图像[min(index, 参考图像.shape[0] - 1), ..., :3].to(device=source.device, dtype=torch.float32)
-            original_mask = _mask(遮罩, index, source)
+    def execute(cls, reference_image, target_img, method, mask=None, enabled=True):
+        if not enabled:
+            return io.NodeOutput(target_img)
+        output = target_img.clone()
+        for index in range(target_img.shape[0]):
+            source = target_img[index, ..., :3].to(dtype=torch.float32)
+            reference = reference_image[min(index, reference_image.shape[0] - 1), ..., :3].to(device=source.device, dtype=torch.float32)
+            original_mask = _mask(mask, index, source)
             mask = (original_mask > 0.5).to(source.dtype)
-            ref_mask = (_mask(遮罩, index, reference) > 0.5).to(source.dtype)
+            ref_mask = (_mask(mask, index, reference) > 0.5).to(source.dtype)
             selected = mask > 0
             ref_selected = ref_mask > 0
             if not selected.any() or not ref_selected.any():
                 continue
-            blend_mask = _feather_mask(original_mask) if 遮罩 is not None else mask
-            if 方法 in ("wavelet", "精确"):
-                match = _wavelet_match if 方法 == "wavelet" else _local_match
+            blend_mask = _feather_mask(original_mask) if mask is not None else mask
+            if method in ("wavelet", "exact"):
+                match = _wavelet_match if method == "wavelet" else _local_match
                 matched, (top, bottom, left, right) = match(source, reference, mask, ref_mask)
                 matched = matched[selected[top:bottom, left:right]]
             else:
                 # Extract actual pixels, excluding the unmasked background from all statistics.
                 pixels = source[selected]
-                matched = _match_pixels(pixels, reference[ref_selected], 方法).clamp(0, 1)
+                matched = _match_pixels(pixels, reference[ref_selected], method).clamp(0, 1)
             blended = _composite(source, matched, selected, blend_mask)
             affected = blend_mask > 0
             output[index, ..., :3][affected] = blended[affected].to(output.dtype)
         return io.NodeOutput(output)
 
 
-NODE_CLASS_MAPPINGS = {"💧图像颜色匹配": 图像颜色匹配}
-NODE_DISPLAY_NAME_MAPPINGS = {"💧图像颜色匹配": "💧图像颜色匹配"}
+NODE_CLASS_MAPPINGS = {"💧图像颜色匹配": image_color_match}
+NODE_DISPLAY_NAME_MAPPINGS = {"💧图像颜色匹配": "💧 image color matching"}

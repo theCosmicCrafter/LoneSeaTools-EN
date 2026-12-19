@@ -1,8 +1,8 @@
 {
   "title": "Goohaitools-comfyui",
-  "description": "孤海ComfyUI自定义节点合集，批处理实用工具箱。",
+  "description": "LoneSea ComfyUI Custom Node Collection, Batch Processing Practical Toolbox.",
   "author": "goohai",
-  "tags": ["孤海", "tool", "utility", "image-processing", "face-detection"],
+  "tags": ["Goohai", "tool", "utility", "image-processing", "face-detection"],
   "install_mode": "copy",
   "files": [
     {

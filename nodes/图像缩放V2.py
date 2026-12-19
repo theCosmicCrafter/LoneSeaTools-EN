@@ -4,515 +4,515 @@ import torch
 from collections import Counter
 import math
 
-class 图像缩放V2_孤海:
+class image_scale_v2_guhai:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "宽度": ("INT", {"default": 512, "min": 0, "max": 100000}),
-                "高度": ("INT", {"default": 512, "min": 0, "max": 100000}),
-                "缩放方法": (["按长边等比例", "按短边等比例", "自定义宽高"], {"default": "按长边等比例"}),
-                "将边缩放到": ("INT", {"default": 1024, "min": 64, "max": 100000}),
-                "缩放插值": (["双线性插值", "双三次插值", "区域", "邻近-精确", "Lanczos"], {"default": "Lanczos"}),
-                "缩放模式": (["拉伸", "裁剪", "填充_自定颜色", "填充_边框颜色", "填充_边缘像素", "总像素_等比例"], {"default": "裁剪"}),
-                "固定方向": (["居中", "上", "下", "左", "右"], {"default": "居中"}),
-                "执行条件": (["总是", "最长边大于时", "最小边小于时"], {"default": "总是"}),
-                "填充颜色": ("GHCOLOR", {"default": "#364254"}),
-                "整除数": ("INT", {"default": 0, "min": 0, "max": 256}),
+                "width": ("INT", {"default": 512, "min": 0, "max": 100000}),
+                "height": ("INT", {"default": 512, "min": 0, "max": 100000}),
+                "scale_method": (["fit_long_edge", "fit_short_edge", "custom_w_h"], {"default": "fit_long_edge"}),
+                "scale_edge_to": ("INT", {"default": 1024, "min": 64, "max": 100000}),
+                "interpolation": (["bilinear", "bicubic", "area", "nearest_exact", "Lanczos"], {"default": "Lanczos"}),
+                "scale_mode": (["stretch", "crop", "fill_custom", "fill_border", "fill_edge_px", "total_px_scaled"], {"default": "crop"}),
+                "fixed_direction": (["center", "top", "bottom", "left", "right"], {"default": "center"}),
+                "exec_condition": (["always", "when_long_gt", "when_short_lt"], {"default": "always"}),
+                "fill_color": ("GHCOLOR", {"default": "#364254"}),
+                "divisor": ("INT", {"default": 0, "min": 0, "max": 256}),
             },
             "optional": {
-                "图像": ("IMAGE",),
-                "遮罩": ("MASK",),
+                "image": ("IMAGE",),
+                "mask": ("MASK",),
             }
         }
 
     RETURN_TYPES = ("IMAGE", "INT", "INT", "MASK")
-    RETURN_NAMES = ("图像", "宽度", "高度", "遮罩")
-    FUNCTION = "执行缩放"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("image", "width", "height", "mask")
+    FUNCTION = "do_scale"
+    CATEGORY = "💧 Goohai Toolbox/Image"
 
-    def 执行缩放(self, 图像=None, 缩放方法="按长边等比例", 宽度=512, 高度=512,
-              将边缩放到=1024, 缩放插值="Lanczos", 缩放模式="裁剪",
-              固定方向="居中", 执行条件="总是", 填充颜色="#364254", 整除数=0,
-              遮罩=None):
-        if 图像 is not None:
-            batch_size = 图像.shape[0]
-            原高度, 原宽度 = 图像.shape[1], 图像.shape[2]
-        elif 遮罩 is not None:
-            if 遮罩.ndim < 3:
-                raise ValueError("未连接图像时，遮罩必须包含批次、高度和宽度")
-            batch_size = 遮罩.shape[0]
-            原高度, 原宽度 = 遮罩.shape[-2], 遮罩.shape[-1]
-            # IMAGE 是固定输出端口；无图像时用黑色占位图保留遮罩处理能力。
-            图像 = torch.zeros((batch_size, 原高度, 原宽度, 3), dtype=torch.float32)
+    def execute_scaling(self, image=None, scale_method="fit_long_edge", width=512, height=512,
+              scale_edge_to=1024, scale_interpolation="Lanczos", scale_mode="crop",
+              fixed_direction="center", execution_condition="always", fill_color="#364254", divisor=0,
+              mask=None):
+        if image is not None:
+            batch_size = image.shape[0]
+            original_height, original_width = image.shape[1], image.shape[2]
+        elif mask is not None:
+            if mask.ndim < 3:
+                raise ValueError("When no image connected, mask must include batch, height and width")
+            batch_size = mask.shape[0]
+            original_height, original_width = mask.shape[-2], mask.shape[-1]
+            # IMAGE is a fixed output port; use a black placeholder image to retain mask processing capability when no image is present.
+            image = torch.zeros((batch_size, original_height, original_width, 3), dtype=torch.float32)
         else:
             return (None, 0, 0, None)
 
-        if 遮罩 is not None:
-            mask_batch_size = 遮罩.shape[0]
+        if mask is not None:
+            mask_batch_size = mask.shape[0]
             if mask_batch_size != batch_size:
                 if mask_batch_size == 1:
-                    遮罩 = 遮罩.repeat(batch_size, 1, 1)
+                    mask = mask.repeat(batch_size, 1, 1)
                 else:
-                    raise ValueError(f"遮罩批次大小({mask_batch_size})与图像批次大小({batch_size})不匹配")
+                    raise ValueError(f"Mask batch size ({mask_batch_size}) does not match image batch size ({batch_size})")
         else:
-            遮罩 = torch.zeros((batch_size, 原高度, 原宽度), dtype=torch.float32)
+            mask = torch.zeros((batch_size, original_height, original_width), dtype=torch.float32)
 
         processed_images = []
         processed_masks = []
-        最终宽度, 最终高度 = 0, 0
+        final_width, final_height = 0, 0
 
         for i in range(batch_size):
-            img_tensor = 图像[i].unsqueeze(0)
-            mask_tensor = 遮罩[i].unsqueeze(0) if 遮罩 is not None else None
+            img_tensor = image[i].unsqueeze(0)
+            mask_tensor = mask[i].unsqueeze(0) if mask is not None else None
 
-            result = self.处理单张图像(
-                img_tensor, mask_tensor, 缩放方法, 宽度, 高度, 将边缩放到,
-                缩放插值, 缩放模式, 固定方向, 执行条件, 填充颜色, 整除数
+            result = self.process_single_image(
+                img_tensor, mask_tensor, scale_method, width, height, scale_edge_to,
+                scale_interpolation, scale_mode, fixed_direction, execution_condition, fill_color, divisor
             )
 
             processed_images.append(result[0])
             processed_masks.append(result[3])
 
             if i == 0:
-                最终宽度, 最终高度 = result[1], result[2]
+                final_width, final_height = result[1], result[2]
 
         output_images = torch.cat(processed_images, dim=0)
         output_masks = torch.cat(processed_masks, dim=0)
 
-        return (output_images, 最终宽度, 最终高度, output_masks)
+        return (output_images, final_width, final_height, output_masks)
 
-    def 处理单张图像(self, 图像, 遮罩, 缩放方法, 宽度, 高度, 将边缩放到, 缩放插值, 缩放模式, 固定方向, 执行条件, 填充颜色, 整除数):
-        """处理单张图像的缩放逻辑"""
-        img = self.tensor2pil(图像)
-        原宽度, 原高度 = img.size
+    def process_single_image(self, image, mask, scale_method, width, height, scale_edge_to, scale_interpolation, scale_mode, fixed_direction, execution_condition, fill_color, divisor):
+        """Processing logic for single image scaling"""
+        img = self.tensor2pil(image)
+        original_width, original_height = img.size
 
-        if 遮罩 is not None:
-            mask_pil = self.tensor2mask(遮罩)
-            if mask_pil.size != (原宽度, 原高度):
-                mask_pil = mask_pil.resize((原宽度, 原高度), Image.NEAREST)
+        if mask is not None:
+            mask_pil = self.tensor2mask(mask)
+            if mask_pil.size != (original_width, original_height):
+                mask_pil = mask_pil.resize((original_width, original_height), Image.NEAREST)
         else:
-            mask_pil = Image.new("L", (原宽度, 原高度), 0)
+            mask_pil = Image.new("L", (original_width, original_height), 0)
 
-        # 执行条件判断
-        最长边 = max(原宽度, 原高度)
-        最短边 = min(原宽度, 原高度)
-        需要缩放 = True
+        # Execute conditional judgment
+        longest_edge = max(original_width, original_height)
+        shortest_edge = min(original_width, original_height)
+        need_scale = True
 
-        if 缩放方法 == "自定义宽高":
-            if 宽度 != 0 and 高度 != 0:
-                # 原图的长边/短边分别与对应的自定义轴比较。
-                if 原宽度 >= 原高度:
-                    原图长边, 目标长边 = 原宽度, 宽度
-                    原图短边, 目标短边 = 原高度, 高度
+        if scale_method == "custom_w_h":
+            if width != 0 and height != 0:
+                # Compare the long/short sides of the original image with the corresponding custom axes.
+                if original_width >= original_height:
+                    original_long_side, target_long_side = original_width, width
+                    original_short_side, target_short_side = original_height, height
                 else:
-                    原图长边, 目标长边 = 原高度, 高度
-                    原图短边, 目标短边 = 原宽度, 宽度
-                if 执行条件 == "最长边大于时" and 原图长边 <= 目标长边:
-                    需要缩放 = False
-                elif 执行条件 == "最小边小于时" and 原图短边 >= 目标短边:
-                    需要缩放 = False
-            elif 宽度 != 0:
-                if 执行条件 == "最长边大于时" and 原宽度 <= 宽度:
-                    需要缩放 = False
-                elif 执行条件 == "最小边小于时" and 原宽度 >= 宽度:
-                    需要缩放 = False
-            elif 高度 != 0:
-                if 执行条件 == "最长边大于时" and 原高度 <= 高度:
-                    需要缩放 = False
-                elif 执行条件 == "最小边小于时" and 原高度 >= 高度:
-                    需要缩放 = False
+                    original_long_side, target_long_side = original_height, height
+                    original_short_side, target_short_side = original_width, width
+                if execution_condition == "when_long_gt" and original_long_side <= target_long_side:
+                    need_scale = False
+                elif execution_condition == "when_short_lt" and original_short_side >= target_short_side:
+                    need_scale = False
+            elif width != 0:
+                if execution_condition == "when_long_gt" and original_width <= width:
+                    need_scale = False
+                elif execution_condition == "when_short_lt" and original_width >= width:
+                    need_scale = False
+            elif height != 0:
+                if execution_condition == "when_long_gt" and original_height <= height:
+                    need_scale = False
+                elif execution_condition == "when_short_lt" and original_height >= height:
+                    need_scale = False
         else:
-            if 执行条件 == "最长边大于时" and 最长边 <= 将边缩放到:
-                需要缩放 = False
-            elif 执行条件 == "最小边小于时" and 最短边 >= 将边缩放到:
-                需要缩放 = False
+            if execution_condition == "when_long_gt" and longest_edge <= scale_edge_to:
+                need_scale = False
+            elif execution_condition == "when_short_lt" and shortest_edge >= scale_edge_to:
+                need_scale = False
 
-        def 就近整除(尺寸):
-            """将尺寸取到最近的整除数倍数，至少保留一个整除数。"""
-            if 整除数 <= 1:
-                return 尺寸
-            return max(整除数, int(math.floor(尺寸 / 整除数 + 0.5)) * 整除数)
+        def nearest_division(size):
+            """Round size to nearest multiple of divisor, keeping at least one divisor."""
+            if divisor <= 1:
+                return size
+            return max(divisor, int(math.floor(size / divisor + 0.5)) * divisor)
 
-        # 各缩放模式统一使用最近的整除数倍数。
-        def 应用整除(目标宽, 目标高):
-            if 整除数 > 1:
-                目标宽 = 就近整除(目标宽)
-                目标高 = 就近整除(目标高)
-            return 目标宽, 目标高
+        # All scaling modes uniformly use the nearest integer divisor multiple.
+        def apply_division(target_width, target_height):
+            if divisor > 1:
+                target_width = nearest_division(target_width)
+                target_height = nearest_division(target_height)
+            return target_width, target_height
 
-        def 按模式整除(尺寸):
-            """等比例缩放时按最终模式选择整除方向。"""
-            if 整除数 <= 1:
-                return 尺寸
-            if 缩放模式 == "拉伸":
-                return 就近整除(尺寸)
-            if 缩放模式 in ("裁剪", "总像素_等比例"):
-                return max(整除数, (尺寸 // 整除数) * 整除数)
-            return max(整除数, ((尺寸 + 整除数 - 1) // 整除数) * 整除数)
+        def divide_by_mode(size):
+            """When Scaling Proportionally, Select Integer Division Direction Based on Final Mode."""
+            if divisor <= 1:
+                return size
+            if scale_mode == "stretch":
+                return nearest_division(size)
+            if scale_mode in ("crop", "total_px_scaled"):
+                return max(divisor, (size // divisor) * divisor)
+            return max(divisor, ((size + divisor - 1) // divisor) * divisor)
 
-        def 处理等比例目标(图像宽, 图像高):
-            """按选择的缩放模式处理已完成整除的等比例目标尺寸。"""
-            if 缩放模式 == "拉伸":
-                return self.调整尺寸(img, mask_pil, 图像宽, 图像高, 缩放插值)
-            if 缩放模式 in ("裁剪", "总像素_等比例"):
-                宽比 = 图像宽 / 原宽度
-                高比 = 图像高 / 原高度
-                覆盖比例 = max(宽比, 高比)
-                覆盖宽度 = max(round(原宽度 * 覆盖比例), 图像宽)
-                覆盖高度 = max(round(原高度 * 覆盖比例), 图像高)
-                img_out, mask_out = self.调整尺寸(
-                    img, mask_pil, 覆盖宽度, 覆盖高度, 缩放插值
+        def process_target_ratio(image_width, image_height):
+            """Process completed integer-proportional target size according to selected scaling mode."""
+            if scale_mode == "stretch":
+                return self.adjust_size(img, mask_pil, image_width, image_height, scale_interpolation)
+            if scale_mode in ("crop", "total_px_scaled"):
+                aspect_ratio = image_width / original_width
+                height_ratio = image_height / original_height
+                cover_ratio = max(aspect_ratio, height_ratio)
+                cover_width = max(round(original_width * cover_ratio), image_width)
+                cover_height = max(round(original_height * cover_ratio), image_height)
+                img_out, mask_out = self.adjust_size(
+                    img, mask_pil, cover_width, cover_height, scale_interpolation
                 )
-                左边, 顶边, 右边, 底边 = self.计算裁剪区域(
-                    覆盖宽度, 覆盖高度, 图像宽, 图像高, 固定方向
+                left_edge, top_edge, right_side, bottom_edge = self.calculate_crop_region(
+                    cover_width, cover_height, image_width, image_height, fixed_direction
                 )
                 return (
-                    img_out.crop((左边, 顶边, 右边, 底边)),
-                    mask_out.crop((左边, 顶边, 右边, 底边)),
+                    img_out.crop((left_edge, top_edge, right_side, bottom_edge)),
+                    mask_out.crop((left_edge, top_edge, right_side, bottom_edge)),
                 )
-            if 缩放模式 == "填充_自定颜色":
-                return self.智能填充(
-                    img, mask_pil, 图像宽, 图像高, 缩放插值, 填充颜色, 固定方向
+            if scale_mode == "fill_custom":
+                return self.smart_fill(
+                    img, mask_pil, image_width, image_height, scale_interpolation, fill_color, fixed_direction
                 )
-            if 缩放模式 == "填充_边框颜色":
-                return self.边框颜色填充(
-                    img, mask_pil, 图像宽, 图像高, 缩放插值, 固定方向
+            if scale_mode == "fill_border":
+                return self.border_color_fill(
+                    img, mask_pil, image_width, image_height, scale_interpolation, fixed_direction
                 )
-            return self.边缘像素填充(
-                img, mask_pil, 图像宽, 图像高, 缩放插值, 固定方向
+            return self.edge_pixel_padding(
+                img, mask_pil, image_width, image_height, scale_interpolation, fixed_direction
             )
 
-        def 计算等比例目标(目标边, 按长边):
-            """计算指定长边/短边取整后的另一边，并保持当前取整方向。"""
-            # 指定的固定边始终就近取整，另一边再按缩放模式取整。
-            目标边 = 就近整除(目标边)
-            if 按长边:
-                if 最长边 == 原宽度:
-                    目标宽 = 目标边
-                    目标高 = round(原高度 * (目标边 / 原宽度))
+        def calculate_proportional_target(target_edge, by_long_edge):
+            """Calculate other side after snapping long/short side, maintaining current snap direction."""
+            # Specified fixed edge always rounds nearest, other edge rounds according to scaling mode.
+            target_edge = nearest_division(target_edge)
+            if by_long_edge:
+                if longest_edge == original_width:
+                    target_width = target_edge
+                    target_height = round(original_height * (target_edge / original_width))
                 else:
-                    目标高 = 目标边
-                    目标宽 = round(原宽度 * (目标边 / 原高度))
+                    target_height = target_edge
+                    target_width = round(original_width * (target_edge / original_height))
             else:
-                if 最短边 == 原宽度:
-                    目标宽 = 目标边
-                    目标高 = round(原高度 * (目标边 / 原宽度))
+                if shortest_edge == original_width:
+                    target_width = target_edge
+                    target_height = round(original_height * (target_edge / original_width))
                 else:
-                    目标高 = 目标边
-                    目标宽 = round(原宽度 * (目标边 / 原高度))
-            return 按模式整除(目标宽), 按模式整除(目标高)
+                    target_height = target_edge
+                    target_width = round(original_width * (target_edge / original_height))
+            return divide_by_mode(target_width), divide_by_mode(target_height)
 
-        def 自定义零尺寸处理():
-            """宽高均为 0 时保留原尺寸，或按最近整除倍数适配。"""
-            if 整除数 <= 1:
-                return img, mask_pil, 原宽度, 原高度
+        def custom_zero_size_handling():
+            """When both width and height are 0, keep original size; or adapt to nearest divisible multiple."""
+            if divisor <= 1:
+                return img, mask_pil, original_width, original_height
 
-            目标宽度 = 就近整除(原宽度)
-            目标高度 = 就近整除(原高度)
-            if (目标宽度, 目标高度) == (原宽度, 原高度):
-                return img, mask_pil, 原宽度, 原高度
-            if 缩放模式 == "拉伸":
-                新图像, 新遮罩 = self.调整尺寸(img, mask_pil, 目标宽度, 目标高度, 缩放插值)
-            elif 缩放模式 in ("裁剪", "总像素_等比例"):
-                新图像, 新遮罩 = self.居中裁剪(
-                    img, mask_pil, 目标宽度, 目标高度, 缩放插值, 固定方向
+            target_width_cn = nearest_division(original_width)
+            target_height_cn = nearest_division(original_height)
+            if (target_width_cn, target_height_cn) == (original_width, original_height):
+                return img, mask_pil, original_width, original_height
+            if scale_mode == "stretch":
+                new_image, new_mask = self.adjust_size(img, mask_pil, target_width_cn, target_height_cn, scale_interpolation)
+            elif scale_mode in ("crop", "total_px_scaled"):
+                new_image, new_mask = self.center_crop(
+                    img, mask_pil, target_width_cn, target_height_cn, scale_interpolation, fixed_direction
                 )
-            elif 缩放模式 == "填充_自定颜色":
-                新图像, 新遮罩 = self.智能填充(
-                    img, mask_pil, 目标宽度, 目标高度, 缩放插值, 填充颜色, 固定方向
+            elif scale_mode == "fill_custom":
+                new_image, new_mask = self.smart_fill(
+                    img, mask_pil, target_width_cn, target_height_cn, scale_interpolation, fill_color, fixed_direction
                 )
-            elif 缩放模式 == "填充_边框颜色":
-                新图像, 新遮罩 = self.边框颜色填充(
-                    img, mask_pil, 目标宽度, 目标高度, 缩放插值, 固定方向
+            elif scale_mode == "fill_border":
+                new_image, new_mask = self.border_color_fill(
+                    img, mask_pil, target_width_cn, target_height_cn, scale_interpolation, fixed_direction
                 )
             else:
-                新图像, 新遮罩 = self.边缘像素填充(
-                    img, mask_pil, 目标宽度, 目标高度, 缩放插值, 固定方向
+                new_image, new_mask = self.edge_pixel_padding(
+                    img, mask_pil, target_width_cn, target_height_cn, scale_interpolation, fixed_direction
                 )
-            return 新图像, 新遮罩, 目标宽度, 目标高度
+            return new_image, new_mask, target_width_cn, target_height_cn
 
-        # 裁剪/填充模式用：取最近的整除数倍数，通过裁剪保持等比例
-        def 裁剪整除处理(图像宽, 图像高, 原宽, 原高, img_in, mask_in):
-            if 整除数 <= 1:
-                return img_in, mask_in, 图像宽, 图像高
-            目标宽, 目标高 = 图像宽, 图像高
-            目标宽 = 就近整除(目标宽)
-            目标高 = 就近整除(目标高)
-            # 等比例缩放覆盖目标区域
-            宽比 = 目标宽 / 原宽
-            高比 = 目标高 / 原高
-            覆盖比例 = max(宽比, 高比)
-            覆盖宽度 = round(原宽 * 覆盖比例)
-            覆盖高度 = round(原高 * 覆盖比例)
-            覆盖宽度 = max(覆盖宽度, 目标宽)
-            覆盖高度 = max(覆盖高度, 目标高)
-            img_out, mask_out = self.调整尺寸(img_in, mask_in, 覆盖宽度, 覆盖高度, 缩放插值)
-            左边, 顶边, 右边, 底边 = self.计算裁剪区域(覆盖宽度, 覆盖高度, 目标宽, 目标高, 固定方向)
-            img_out = img_out.crop((左边, 顶边, 右边, 底边))
-            mask_out = mask_out.crop((左边, 顶边, 右边, 底边))
-            return img_out, mask_out, 目标宽, 目标高
+        # crop/fill mode: take the nearest multiple of the divisor, maintain aspect ratio via cropping
+        def crop_division_handling(image_width, image_height, original_width, original_height, img_in, mask_in):
+            if divisor <= 1:
+                return img_in, mask_in, image_width, image_height
+            target_width, target_height = image_width, image_height
+            target_width = nearest_division(target_width)
+            target_height = nearest_division(target_height)
+            # Scale cover target area proportionally
+            aspect_ratio = target_width / original_width
+            height_ratio = target_height / original_height
+            cover_ratio = max(aspect_ratio, height_ratio)
+            cover_width = round(original_width * cover_ratio)
+            cover_height = round(original_height * cover_ratio)
+            cover_width = max(cover_width, target_width)
+            cover_height = max(cover_height, target_height)
+            img_out, mask_out = self.adjust_size(img_in, mask_in, cover_width, cover_height, scale_interpolation)
+            left_edge, top_edge, right_side, bottom_edge = self.calculate_crop_region(cover_width, cover_height, target_width, target_height, fixed_direction)
+            img_out = img_out.crop((left_edge, top_edge, right_side, bottom_edge))
+            mask_out = mask_out.crop((left_edge, top_edge, right_side, bottom_edge))
+            return img_out, mask_out, target_width, target_height
 
-        if 需要缩放:
-            if 缩放方法 == "按长边等比例":
-                比例 = 将边缩放到 / 最长边
-                新宽度 = round(原宽度 * 比例)
-                新高度 = round(原高度 * 比例)
+        if need_scale:
+            if scale_method == "fit_long_edge":
+                ratio = scale_edge_to / longest_edge
+                new_width = round(original_width * ratio)
+                new_height = round(original_height * ratio)
 
-                if 整除数 > 1:
-                    新宽度, 新高度 = 计算等比例目标(将边缩放到, True)
-                    img, mask_pil = 处理等比例目标(新宽度, 新高度)
+                if divisor > 1:
+                    new_width, new_height = calculate_proportional_target(scale_edge_to, True)
+                    img, mask_pil = process_target_ratio(new_width, new_height)
                 else:
-                    img, mask_pil = self.调整尺寸(img, mask_pil, 新宽度, 新高度, 缩放插值)
+                    img, mask_pil = self.adjust_size(img, mask_pil, new_width, new_height, scale_interpolation)
 
-            elif 缩放方法 == "按短边等比例":
-                比例 = 将边缩放到 / 最短边
-                新宽度 = round(原宽度 * 比例)
-                新高度 = round(原高度 * 比例)
+            elif scale_method == "fit_short_edge":
+                ratio = scale_edge_to / shortest_edge
+                new_width = round(original_width * ratio)
+                new_height = round(original_height * ratio)
 
-                if 整除数 > 1:
-                    新宽度, 新高度 = 计算等比例目标(将边缩放到, False)
-                    img, mask_pil = 处理等比例目标(新宽度, 新高度)
+                if divisor > 1:
+                    new_width, new_height = calculate_proportional_target(scale_edge_to, False)
+                    img, mask_pil = process_target_ratio(new_width, new_height)
                 else:
-                    img, mask_pil = self.调整尺寸(img, mask_pil, 新宽度, 新高度, 缩放插值)
+                    img, mask_pil = self.adjust_size(img, mask_pil, new_width, new_height, scale_interpolation)
 
-            else:  # 自定义宽高模式
-                if 宽度 == 0 and 高度 == 0:
-                    img, mask_pil, 新宽度, 新高度 = 自定义零尺寸处理()
-                elif 宽度 == 0 and 高度 != 0:
-                    比例 = 高度 / 原高度
-                    新宽度 = round(原宽度 * 比例)
-                    新高度 = 高度
-                elif 高度 == 0 and 宽度 != 0:
-                    比例 = 宽度 / 原宽度
-                    新宽度 = 宽度
-                    新高度 = round(原高度 * 比例)
+            else:  # Custom width and height mode
+                if width == 0 and height == 0:
+                    img, mask_pil, new_width, new_height = custom_zero_size_handling()
+                elif width == 0 and height != 0:
+                    ratio = height / original_height
+                    new_width = round(original_width * ratio)
+                    new_height = height
+                elif height == 0 and width != 0:
+                    ratio = width / original_width
+                    new_width = width
+                    new_height = round(original_height * ratio)
                 else:
-                    新宽度, 新高度 = 宽度, 高度
+                    new_width, new_height = width, height
 
-                if not (宽度 == 0 and 高度 == 0):
-                    新宽度, 新高度 = 应用整除(新宽度, 新高度)
+                if not (width == 0 and height == 0):
+                    new_width, new_height = apply_division(new_width, new_height)
 
-                if 宽度 == 0 and 高度 == 0:
+                if width == 0 and height == 0:
                     pass
-                elif 缩放模式 == "拉伸":
-                    img, mask_pil = self.调整尺寸(img, mask_pil, 新宽度, 新高度, 缩放插值)
-                elif 缩放模式 == "裁剪":
-                    img, mask_pil = self.居中裁剪(img, mask_pil, 新宽度, 新高度, 缩放插值, 固定方向)
-                elif 缩放模式 == "填充_自定颜色":
-                    img, mask_pil = self.智能填充(img, mask_pil, 新宽度, 新高度, 缩放插值, 填充颜色, 固定方向)
-                elif 缩放模式 == "填充_边框颜色":
-                    img, mask_pil = self.边框颜色填充(img, mask_pil, 新宽度, 新高度, 缩放插值, 固定方向)
-                elif 缩放模式 == "填充_边缘像素":
-                    img, mask_pil = self.边缘像素填充(img, mask_pil, 新宽度, 新高度, 缩放插值, 固定方向)
-                else:  # 总像素_等比例
-                    if 宽度 == 0 or 高度 == 0:
-                        raise ValueError("总像素_等比例模式下，在保持原始比例的前提下新图像宽x高≈自定义的宽x高，因此输入的宽高值都不能为0，请重新输入")
-                    img, mask_pil, 新宽度, 新高度 = self.总像素等比例(img, mask_pil, 宽度, 高度, 缩放插值, 整除数)
+                elif scale_mode == "stretch":
+                    img, mask_pil = self.adjust_size(img, mask_pil, new_width, new_height, scale_interpolation)
+                elif scale_mode == "crop":
+                    img, mask_pil = self.center_crop(img, mask_pil, new_width, new_height, scale_interpolation, fixed_direction)
+                elif scale_mode == "fill_custom":
+                    img, mask_pil = self.smart_fill(img, mask_pil, new_width, new_height, scale_interpolation, fill_color, fixed_direction)
+                elif scale_mode == "fill_border":
+                    img, mask_pil = self.border_color_fill(img, mask_pil, new_width, new_height, scale_interpolation, fixed_direction)
+                elif scale_mode == "fill_edge_px":
+                    img, mask_pil = self.edge_pixel_padding(img, mask_pil, new_width, new_height, scale_interpolation, fixed_direction)
+                else:  # Total pixels proportional
+                    if width == 0 or height == 0:
+                        raise ValueError("In total pixels proportional mode, while maintaining original aspect ratio, new image width x height ≈ custom width x height, so input width and height cannot be 0, please re-enter")
+                    img, mask_pil, new_width, new_height = self.total_pixels_ratio(img, mask_pil, width, height, scale_interpolation, divisor)
         else:
-            # 不需要缩放时，直接应用整除数要求
-            新宽度, 新高度 = 原宽度, 原高度
-            if 缩放方法 == "自定义宽高" and 宽度 == 0 and 高度 == 0:
-                img, mask_pil, 新宽度, 新高度 = 自定义零尺寸处理()
-            elif 整除数 > 1:
-                整除宽度 = 就近整除(原宽度)
-                整除高度 = 就近整除(原高度)
+            # When no scaling is needed, directly apply integer division requirements
+            new_width, new_height = original_width, original_height
+            if scale_method == "custom_w_h" and width == 0 and height == 0:
+                img, mask_pil, new_width, new_height = custom_zero_size_handling()
+            elif divisor > 1:
+                divided_width = nearest_division(original_width)
+                divided_height = nearest_division(original_height)
 
-                if 整除宽度 > 原宽度 or 整除高度 > 原高度:
-                    if 缩放模式 == "拉伸":
-                        img, mask_pil = self.调整尺寸(img, mask_pil, 整除宽度, 整除高度, 缩放插值)
-                    elif 缩放模式 in ("裁剪", "总像素_等比例"):
-                        img, mask_pil = self.居中裁剪(
-                            img, mask_pil, 整除宽度, 整除高度, 缩放插值, 固定方向
+                if divided_width > original_width or divided_height > original_height:
+                    if scale_mode == "stretch":
+                        img, mask_pil = self.adjust_size(img, mask_pil, divided_width, divided_height, scale_interpolation)
+                    elif scale_mode in ("crop", "total_px_scaled"):
+                        img, mask_pil = self.center_crop(
+                            img, mask_pil, divided_width, divided_height, scale_interpolation, fixed_direction
                         )
-                    elif 缩放模式 == "填充_自定颜色":
-                        img, mask_pil = self.智能填充(
-                            img, mask_pil, 整除宽度, 整除高度, 缩放插值, 填充颜色, 固定方向
+                    elif scale_mode == "fill_custom":
+                        img, mask_pil = self.smart_fill(
+                            img, mask_pil, divided_width, divided_height, scale_interpolation, fill_color, fixed_direction
                         )
-                    elif 缩放模式 == "填充_边框颜色":
-                        img, mask_pil = self.边框颜色填充(
-                            img, mask_pil, 整除宽度, 整除高度, 缩放插值, 固定方向
+                    elif scale_mode == "fill_border":
+                        img, mask_pil = self.border_color_fill(
+                            img, mask_pil, divided_width, divided_height, scale_interpolation, fixed_direction
                         )
                     else:
-                        img, mask_pil = self.边缘像素填充(
-                            img, mask_pil, 整除宽度, 整除高度, 缩放插值, 固定方向
+                        img, mask_pil = self.edge_pixel_padding(
+                            img, mask_pil, divided_width, divided_height, scale_interpolation, fixed_direction
                         )
-                    新宽度, 新高度 = 整除宽度, 整除高度
-                elif 整除宽度 < 原宽度 or 整除高度 < 原高度:
-                    左边, 顶边, 右边, 底边 = self.计算裁剪区域(原宽度, 原高度, 整除宽度, 整除高度, 固定方向)
-                    img = img.crop((左边, 顶边, 右边, 底边))
-                    mask_pil = mask_pil.crop((左边, 顶边, 右边, 底边))
-                    新宽度, 新高度 = 整除宽度, 整除高度
+                    new_width, new_height = divided_width, divided_height
+                elif divided_width < original_width or divided_height < original_height:
+                    left_edge, top_edge, right_side, bottom_edge = self.calculate_crop_region(original_width, original_height, divided_width, divided_height, fixed_direction)
+                    img = img.crop((left_edge, top_edge, right_side, bottom_edge))
+                    mask_pil = mask_pil.crop((left_edge, top_edge, right_side, bottom_edge))
+                    new_width, new_height = divided_width, divided_height
 
         img_tensor = self.pil2tensor(img)
         mask_tensor = self.pil2mask(mask_pil)
 
-        return (img_tensor, 新宽度, 新高度, mask_tensor)
+        return (img_tensor, new_width, new_height, mask_tensor)
 
-    def 调整尺寸(self, img, mask, 宽度, 高度, 插值方法):
-        插值映射 = {
-            "双线性插值": Image.BILINEAR,
-            "双三次插值": Image.BICUBIC,
-            "邻近-精确": Image.NEAREST,
+    def adjust_size(self, img, mask, width, height, interpolation_method):
+        interpolation_map = {
+            "bilinear": Image.BILINEAR,
+            "bicubic": Image.BICUBIC,
+            "nearest_exact": Image.NEAREST,
             "Lanczos": Image.LANCZOS,
-            "区域": Image.BOX
+            "area": Image.BOX
         }
         return (
-            img.resize((宽度, 高度), 插值映射.get(插值方法, Image.LANCZOS)),
-            mask.resize((宽度, 高度), 插值映射.get(插值方法, Image.NEAREST))
+            img.resize((width, height), interpolation_map.get(interpolation_method, Image.LANCZOS)),
+            mask.resize((width, height), interpolation_map.get(interpolation_method, Image.NEAREST))
         )
 
-    def 计算裁剪区域(self, 原宽度, 原高度, 目标宽度, 目标高度, 固定方向):
-        """计算裁剪区域，根据固定方向决定裁剪位置"""
-        if 固定方向 == "居中":
-            左边 = (原宽度 - 目标宽度) // 2
-            顶边 = (原高度 - 目标高度) // 2
-        elif 固定方向 == "上":
-            左边 = (原宽度 - 目标宽度) // 2
-            顶边 = 0
-        elif 固定方向 == "下":
-            左边 = (原宽度 - 目标宽度) // 2
-            顶边 = 原高度 - 目标高度
-        elif 固定方向 == "左":
-            左边 = 0
-            顶边 = (原高度 - 目标高度) // 2
-        elif 固定方向 == "右":
-            左边 = 原宽度 - 目标宽度
-            顶边 = (原高度 - 目标高度) // 2
+    def calculate_crop_region(self, original_width, original_height, target_width_cn, target_height_cn, fixed_direction):
+        """Calculate Crop Area Based on Fixed Direction"""
+        if fixed_direction == "center":
+            left_edge = (original_width - target_width_cn) // 2
+            top_edge = (original_height - target_height_cn) // 2
+        elif fixed_direction == "top":
+            left_edge = (original_width - target_width_cn) // 2
+            top_edge = 0
+        elif fixed_direction == "bottom":
+            left_edge = (original_width - target_width_cn) // 2
+            top_edge = original_height - target_height_cn
+        elif fixed_direction == "left":
+            left_edge = 0
+            top_edge = (original_height - target_height_cn) // 2
+        elif fixed_direction == "right":
+            left_edge = original_width - target_width_cn
+            top_edge = (original_height - target_height_cn) // 2
 
-        右边 = 左边 + 目标宽度
-        底边 = 顶边 + 目标高度
-        return 左边, 顶边, 右边, 底边
+        right_side = left_edge + target_width_cn
+        bottom_edge = top_edge + target_height_cn
+        return left_edge, top_edge, right_side, bottom_edge
 
-    def 计算填充位置(self, 目标宽度, 目标高度, 图像宽度, 图像高度, 固定方向):
-        """计算填充位置，根据固定方向决定图像放置位置"""
-        if 固定方向 == "居中":
-            左边 = (目标宽度 - 图像宽度) // 2
-            顶边 = (目标高度 - 图像高度) // 2
-        elif 固定方向 == "上":
-            左边 = (目标宽度 - 图像宽度) // 2
-            顶边 = 0
-        elif 固定方向 == "下":
-            左边 = (目标宽度 - 图像宽度) // 2
-            顶边 = 目标高度 - 图像高度
-        elif 固定方向 == "左":
-            左边 = 0
-            顶边 = (目标高度 - 图像高度) // 2
-        elif 固定方向 == "右":
-            左边 = 目标宽度 - 图像宽度
-            顶边 = (目标高度 - 图像高度) // 2
+    def calculate_fill_position(self, target_width_cn, target_height_cn, image_width, image_height, fixed_direction):
+        """Calculate Fill Position Based on Fixed Direction"""
+        if fixed_direction == "center":
+            left_edge = (target_width_cn - image_width) // 2
+            top_edge = (target_height_cn - image_height) // 2
+        elif fixed_direction == "top":
+            left_edge = (target_width_cn - image_width) // 2
+            top_edge = 0
+        elif fixed_direction == "bottom":
+            left_edge = (target_width_cn - image_width) // 2
+            top_edge = target_height_cn - image_height
+        elif fixed_direction == "left":
+            left_edge = 0
+            top_edge = (target_height_cn - image_height) // 2
+        elif fixed_direction == "right":
+            left_edge = target_width_cn - image_width
+            top_edge = (target_height_cn - image_height) // 2
 
-        return 左边, 顶边
+        return left_edge, top_edge
 
-    def 居中裁剪(self, img, mask, 目标宽度, 目标高度, 插值方法, 固定方向):
-        宽比 = 目标宽度 / img.width
-        高比 = 目标高度 / img.height
-        比例 = max(宽比, 高比)
+    def center_crop(self, img, mask, target_width_cn, target_height_cn, interpolation_method, fixed_direction):
+        aspect_ratio = target_width_cn / img.width
+        height_ratio = target_height_cn / img.height
+        ratio = max(aspect_ratio, height_ratio)
 
-        缩放宽度 = round(img.width * 比例)
-        缩放高度 = round(img.height * 比例)
+        scale_width_cn = round(img.width * ratio)
+        scale_height_cn = round(img.height * ratio)
 
-        img_scaled = img.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
-        mask_scaled = mask.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
+        img_scaled = img.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
+        mask_scaled = mask.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
 
-        左边, 顶边, 右边, 底边 = self.计算裁剪区域(缩放宽度, 缩放高度, 目标宽度, 目标高度, 固定方向)
+        left_edge, top_edge, right_side, bottom_edge = self.calculate_crop_region(scale_width_cn, scale_height_cn, target_width_cn, target_height_cn, fixed_direction)
 
         return (
-            img_scaled.crop((左边, 顶边, 右边, 底边)),
-            mask_scaled.crop((左边, 顶边, 右边, 底边))
+            img_scaled.crop((left_edge, top_edge, right_side, bottom_edge)),
+            mask_scaled.crop((left_edge, top_edge, right_side, bottom_edge))
         )
 
-    def 智能填充(self, img, mask, 目标宽度, 目标高度, 插值方法, 颜色, 固定方向):
-        宽比 = 目标宽度 / img.width
-        高比 = 目标高度 / img.height
-        比例 = min(宽比, 高比)
+    def smart_fill(self, img, mask, target_width_cn, target_height_cn, interpolation_method, color, fixed_direction):
+        aspect_ratio = target_width_cn / img.width
+        height_ratio = target_height_cn / img.height
+        ratio = min(aspect_ratio, height_ratio)
 
-        新宽度 = round(img.width * 比例)
-        新高度 = round(img.height * 比例)
+        new_width = round(img.width * ratio)
+        new_height = round(img.height * ratio)
 
-        img_scaled = img.resize((新宽度, 新高度), self.获取插值方法(插值方法))
-        mask_scaled = mask.resize((新宽度, 新高度), self.获取插值方法(插值方法))
+        img_scaled = img.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
+        mask_scaled = mask.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
 
-        new_img = Image.new("RGB", (目标宽度, 目标高度), color=颜色)
-        new_mask = Image.new("L", (目标宽度, 目标高度), color=0)
+        new_img = Image.new("RGB", (target_width_cn, target_height_cn), color=color)
+        new_mask = Image.new("L", (target_width_cn, target_height_cn), color=0)
 
-        左边, 顶边 = self.计算填充位置(目标宽度, 目标高度, 新宽度, 新高度, 固定方向)
+        left_edge, top_edge = self.calculate_fill_position(target_width_cn, target_height_cn, new_width, new_height, fixed_direction)
 
-        new_img.paste(img_scaled, (左边, 顶边))
-        new_mask.paste(mask_scaled, (左边, 顶边))
-
-        return new_img, new_mask
-
-    def 边框颜色填充(self, img, mask, 目标宽度, 目标高度, 插值方法, 固定方向):
-        宽比 = 目标宽度 / img.width
-        高比 = 目标高度 / img.height
-        比例 = min(宽比, 高比)
-
-        新宽度 = round(img.width * 比例)
-        新高度 = round(img.height * 比例)
-
-        img_scaled = img.resize((新宽度, 新高度), self.获取插值方法(插值方法))
-        mask_scaled = mask.resize((新宽度, 新高度), self.获取插值方法(插值方法))
-
-        左边, 顶边 = self.计算填充位置(目标宽度, 目标高度, 新宽度, 新高度, 固定方向)
-
-        需要填充左边 = 左边 > 0
-        需要填充右边 = 左边 + 新宽度 < 目标宽度
-        需要填充上边 = 顶边 > 0
-        需要填充下边 = 顶边 + 新高度 < 目标高度
-
-        填充颜色 = self.计算边框颜色(img_scaled, 需要填充左边, 需要填充右边, 需要填充上边, 需要填充下边)
-
-        new_img = Image.new("RGB", (目标宽度, 目标高度), color=填充颜色)
-        new_mask = Image.new("L", (目标宽度, 目标高度), color=0)
-
-        new_img.paste(img_scaled, (左边, 顶边))
-        new_mask.paste(mask_scaled, (左边, 顶边))
+        new_img.paste(img_scaled, (left_edge, top_edge))
+        new_mask.paste(mask_scaled, (left_edge, top_edge))
 
         return new_img, new_mask
 
-    def 计算边框颜色(self, img, 需要填充左边, 需要填充右边, 需要填充上边, 需要填充下边):
-        """计算边框颜色，取需要填充一侧的边缘颜色的平均值"""
+    def border_color_fill(self, img, mask, target_width_cn, target_height_cn, interpolation_method, fixed_direction):
+        aspect_ratio = target_width_cn / img.width
+        height_ratio = target_height_cn / img.height
+        ratio = min(aspect_ratio, height_ratio)
+
+        new_width = round(img.width * ratio)
+        new_height = round(img.height * ratio)
+
+        img_scaled = img.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
+        mask_scaled = mask.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
+
+        left_edge, top_edge = self.calculate_fill_position(target_width_cn, target_height_cn, new_width, new_height, fixed_direction)
+
+        need_pad_left_edge = left_edge > 0
+        need_pad_right_edge = left_edge + new_width < target_width_cn
+        need_pad_top_edge = top_edge > 0
+        need_pad_bottom_edge = top_edge + new_height < target_height_cn
+
+        fill_color = self.calculate_border_color(img_scaled, need_pad_left_edge, need_pad_right_edge, need_pad_top_edge, need_pad_bottom_edge)
+
+        new_img = Image.new("RGB", (target_width_cn, target_height_cn), color=fill_color)
+        new_mask = Image.new("L", (target_width_cn, target_height_cn), color=0)
+
+        new_img.paste(img_scaled, (left_edge, top_edge))
+        new_mask.paste(mask_scaled, (left_edge, top_edge))
+
+        return new_img, new_mask
+
+    def calculate_border_color(self, img, need_pad_left_edge, need_pad_right_edge, need_pad_top_edge, need_pad_bottom_edge):
+        """Calculate Border Color, Average Edge Color of Fill Side"""
         img_array = np.array(img)
-        高度, 宽度, _ = img_array.shape
+        height, width, _ = img_array.shape
 
-        # 收集边缘像素，使用tolist()转为Python原生int，避免uint8溢出
-        边缘像素 = []
+        # Collect edge pixels, convert to native Python int using tolist() to avoid uint8 overflow
+        edge_pixels = []
 
-        if 需要填充左边:
-            边缘像素.extend([tuple(row) for row in img_array[:, 0, :].tolist()])
-        if 需要填充右边:
-            边缘像素.extend([tuple(row) for row in img_array[:, -1, :].tolist()])
-        if 需要填充上边:
-            边缘像素.extend([tuple(row) for row in img_array[0, :, :].tolist()])
-        if 需要填充下边:
-            边缘像素.extend([tuple(row) for row in img_array[-1, :, :].tolist()])
+        if need_pad_left_edge:
+            edge_pixels.extend([tuple(row) for row in img_array[:, 0, :].tolist()])
+        if need_pad_right_edge:
+            edge_pixels.extend([tuple(row) for row in img_array[:, -1, :].tolist()])
+        if need_pad_top_edge:
+            edge_pixels.extend([tuple(row) for row in img_array[0, :, :].tolist()])
+        if need_pad_bottom_edge:
+            edge_pixels.extend([tuple(row) for row in img_array[-1, :, :].tolist()])
 
-        if not 边缘像素:
+        if not edge_pixels:
             return "#ffffff"
 
-        # 计算主要颜色（去除异常值）
-        主要颜色 = self.计算主要颜色(边缘像素)
+        # calculate_main_color (remove outliers)
+        primary_color = self.calculate_main_color(edge_pixels)
 
-        return "#{:02x}{:02x}{:02x}".format(主要颜色[0], 主要颜色[1], 主要颜色[2])
+        return "#{:02x}{:02x}{:02x}".format(primary_color[0], primary_color[1], primary_color[2])
 
-    def 计算主要颜色(self, rgb_pixels):
-        """计算主要颜色，去除异常值"""
+    def calculate_main_color(self, rgb_pixels):
+        """Calculate Dominant Color, Remove Outliers"""
         if not rgb_pixels:
             return (255, 255, 255)
 
-        # 计算每个颜色的出现频率
-        颜色计数 = Counter(rgb_pixels)
+        # Calculate the frequency of occurrence for each color
+        color_count = Counter(rgb_pixels)
 
-        # 取出现频率最高的前20%的颜色
-        主要颜色数量 = max(1, len(颜色计数) // 5)
-        主要颜色列表 = 颜色计数.most_common(主要颜色数量)
+        # Take the top 20% of colors with highest frequency
+        primary_color_count = max(1, len(color_count) // 5)
+        primary_color_list = color_count.most_common(primary_color_count)
 
-        # 计算这些主要颜色的加权平均值（rgb_pixels已通过tolist转为Python int，无溢出风险）
+        # Calculate the weighted average of these main colors (rgb_pixels has been converted to Python int via tolist, no risk of overflow)
         r_sum, g_sum, b_sum = 0, 0, 0
         total_weight = 0
 
-        for (r, g, b), count in 主要颜色列表:
+        for (r, g, b), count in primary_color_list:
             r_sum += r * count
             g_sum += g * count
             b_sum += b * count
@@ -527,183 +527,183 @@ class 图像缩放V2_孤海:
             int(b_sum / total_weight)
         )
 
-    def 边缘像素填充(self, img, mask, 目标宽度, 目标高度, 插值方法, 固定方向):
-        宽比 = 目标宽度 / img.width
-        高比 = 目标高度 / img.height
-        比例 = min(宽比, 高比)
+    def edge_pixel_padding(self, img, mask, target_width_cn, target_height_cn, interpolation_method, fixed_direction):
+        aspect_ratio = target_width_cn / img.width
+        height_ratio = target_height_cn / img.height
+        ratio = min(aspect_ratio, height_ratio)
 
-        新宽度 = round(img.width * 比例)
-        新高度 = round(img.height * 比例)
+        new_width = round(img.width * ratio)
+        new_height = round(img.height * ratio)
 
-        img_scaled = img.resize((新宽度, 新高度), self.获取插值方法(插值方法))
-        mask_scaled = mask.resize((新宽度, 新高度), self.获取插值方法(插值方法))
+        img_scaled = img.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
+        mask_scaled = mask.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
 
-        左边, 顶边 = self.计算填充位置(目标宽度, 目标高度, 新宽度, 新高度, 固定方向)
+        left_edge, top_edge = self.calculate_fill_position(target_width_cn, target_height_cn, new_width, new_height, fixed_direction)
 
-        new_img = Image.new("RGB", (目标宽度, 目标高度))
-        new_mask = Image.new("L", (目标宽度, 目标高度), color=0)
+        new_img = Image.new("RGB", (target_width_cn, target_height_cn))
+        new_mask = Image.new("L", (target_width_cn, target_height_cn), color=0)
 
-        new_img.paste(img_scaled, (左边, 顶边))
-        new_mask.paste(mask_scaled, (左边, 顶边))
+        new_img.paste(img_scaled, (left_edge, top_edge))
+        new_mask.paste(mask_scaled, (left_edge, top_edge))
 
-        new_img = self.扩展边缘像素(new_img, 左边, 顶边, 新宽度, 新高度)
+        new_img = self.expand_edge_px(new_img, left_edge, top_edge, new_width, new_height)
 
         return new_img, new_mask
 
-    def 扩展边缘像素(self, img, 左边, 顶边, 图像宽度, 图像高度):
-        """扩展边缘像素，将每个边缘像素向外扩展"""
+    def expand_edge_px(self, img, left_edge, top_edge, image_width, image_height):
+        """Expand Edge Pixels, Extending Each Edge Pixel Outward"""
         img_array = np.array(img)
-        目标高度, 目标宽度, _ = img_array.shape
+        target_height_cn, target_width_cn, _ = img_array.shape
 
         extended_img = img_array.copy()
 
-        # 扩展左边
-        if 左边 > 0:
-            for x in range(左边):
-                for y in range(顶边, 顶边 + 图像高度):
-                    if y < 目标高度:
-                        extended_img[y, x] = img_array[y, 左边]
+        # Expand left edge
+        if left_edge > 0:
+            for x in range(left_edge):
+                for y in range(top_edge, top_edge + image_height):
+                    if y < target_height_cn:
+                        extended_img[y, x] = img_array[y, left_edge]
 
-        # 扩展右边
-        右边 = 左边 + 图像宽度
-        if 右边 < 目标宽度:
-            for x in range(右边, 目标宽度):
-                for y in range(顶边, 顶边 + 图像高度):
-                    if y < 目标高度:
-                        extended_img[y, x] = img_array[y, 右边 - 1]
+        # Expand right edge
+        right_side = left_edge + image_width
+        if right_side < target_width_cn:
+            for x in range(right_side, target_width_cn):
+                for y in range(top_edge, top_edge + image_height):
+                    if y < target_height_cn:
+                        extended_img[y, x] = img_array[y, right_side - 1]
 
-        # 扩展上边
-        if 顶边 > 0:
-            for y in range(顶边):
-                for x in range(左边, 左边 + 图像宽度):
-                    if x < 目标宽度:
-                        extended_img[y, x] = img_array[顶边, x]
+        # Expand top edge
+        if top_edge > 0:
+            for y in range(top_edge):
+                for x in range(left_edge, left_edge + image_width):
+                    if x < target_width_cn:
+                        extended_img[y, x] = img_array[top_edge, x]
 
-        # 扩展下边
-        底边 = 顶边 + 图像高度
-        if 底边 < 目标高度:
-            for y in range(底边, 目标高度):
-                for x in range(左边, 左边 + 图像宽度):
-                    if x < 目标宽度:
-                        extended_img[y, x] = img_array[底边 - 1, x]
+        # Expand bottom edge
+        bottom_edge = top_edge + image_height
+        if bottom_edge < target_height_cn:
+            for y in range(bottom_edge, target_height_cn):
+                for x in range(left_edge, left_edge + image_width):
+                    if x < target_width_cn:
+                        extended_img[y, x] = img_array[bottom_edge - 1, x]
 
         return Image.fromarray(extended_img)
 
-    def 总像素等比例(self, img, mask, 目标宽度, 目标高度, 插值方法, 整除数):
+    def total_pixels_ratio(self, img, mask, target_width_cn, target_height_cn, interpolation_method, divisor):
         """
-        总像素等比例缩放模式（仅在自定义宽高模式下生效）
-        缩放后的图像宽*高总像素与用户自定义设置的宽*高总像素接近
-        保持原始宽高比，不拉伸变形，不填充
-        整除数>0时：取最近的整除数倍数，通过裁剪保持等比例不变形
+        Total pixels proportional scaling mode (only effective in custom width/height mode)
+        The total pixels of the scaled image width*height are close to the user-defined width*height total pixels
+        Maintain original aspect ratio, no stretching or padding
+        When divisor>0: take the nearest multiple of the divisor, maintain aspect ratio without distortion via cropping
         """
-        原宽度, 原高度 = img.size
-        原比例 = 原宽度 / 原高度
-        目标总像素 = 目标宽度 * 目标高度
+        original_width, original_height = img.size
+        original_ratio = original_width / original_height
+        target_total_pixels = target_width_cn * target_height_cn
 
-        # 计算保持原始比例的目标尺寸
-        新高度 = int(math.sqrt(目标总像素 / 原比例))
-        新宽度 = int(新高度 * 原比例)
+        # Calculate target size maintaining original aspect ratio
+        new_height = int(math.sqrt(target_total_pixels / original_ratio))
+        new_width = int(new_height * original_ratio)
 
-        # 检查计算出的总像素是否接近目标总像素
-        计算总像素 = 新宽度 * 新高度
+        # Check if calculated total pixels are close to target total pixels
+        calculate_total_pixels = new_width * new_height
 
-        # 如果计算出的总像素与目标总像素差异较大，尝试调整
-        if abs(计算总像素 - 目标总像素) > 目标总像素 * 0.1:
-            候选尺寸 = []
+        # If calculated total pixels differs significantly from target total pixels, try adjusting
+        if abs(calculate_total_pixels - target_total_pixels) > target_total_pixels * 0.1:
+            candidate_size = []
             for h_offset in [-1, 0, 1]:
-                候选高度 = 新高度 + h_offset
-                if 候选高度 <= 0:
+                candidate_height = new_height + h_offset
+                if candidate_height <= 0:
                     continue
-                候选宽度 = int(候选高度 * 原比例)
-                if 候选宽度 <= 0:
+                candidate_width = int(candidate_height * original_ratio)
+                if candidate_width <= 0:
                     continue
-                候选总像素 = 候选宽度 * 候选高度
-                候选尺寸.append((候选宽度, 候选高度, abs(候选总像素 - 目标总像素)))
+                candidate_total_px = candidate_width * candidate_height
+                candidate_size.append((candidate_width, candidate_height, abs(candidate_total_px - target_total_pixels)))
 
-            候选尺寸.sort(key=lambda x: x[2])
-            新宽度, 新高度, _ = 候选尺寸[0]
+            candidate_size.sort(key=lambda x: x[2])
+            new_width, new_height, _ = candidate_size[0]
 
-        # 整除数处理：取最近倍数，通过裁剪保持等比例
-        if 整除数 > 1:
-            新宽度 = max(整除数, int(math.floor(新宽度 / 整除数 + 0.5)) * 整除数)
-            新高度 = max(整除数, int(math.floor(新高度 / 整除数 + 0.5)) * 整除数)
+        # Integer division handling: take nearest multiple, maintain aspect ratio via cropping
+        if divisor > 1:
+            new_width = max(divisor, int(math.floor(new_width / divisor + 0.5)) * divisor)
+            new_height = max(divisor, int(math.floor(new_height / divisor + 0.5)) * divisor)
 
-            # 等比例缩放覆盖目标区域（用较大比例确保完全覆盖）
-            宽比 = 新宽度 / 原宽度
-            高比 = 新高度 / 原高度
-            覆盖比例 = max(宽比, 高比)
+            # Scale cover target area proportionally (use larger ratio to ensure full coverage)
+            aspect_ratio = new_width / original_width
+            height_ratio = new_height / original_height
+            cover_ratio = max(aspect_ratio, height_ratio)
 
-            缩放宽度 = round(原宽度 * 覆盖比例)
-            缩放高度 = round(原高度 * 覆盖比例)
-            # 确保覆盖不小于目标
-            缩放宽度 = max(缩放宽度, 新宽度)
-            缩放高度 = max(缩放高度, 新高度)
+            scale_width_cn = round(original_width * cover_ratio)
+            scale_height_cn = round(original_height * cover_ratio)
+            # Ensure coverage is not less than target
+            scale_width_cn = max(scale_width_cn, new_width)
+            scale_height_cn = max(scale_height_cn, new_height)
 
-            img_scaled = img.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
-            mask_scaled = mask.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
+            img_scaled = img.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
+            mask_scaled = mask.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
 
-            # 居中裁剪到目标整除数尺寸
-            左边 = (缩放宽度 - 新宽度) // 2
-            顶边 = (缩放高度 - 新高度) // 2
-            右边 = 左边 + 新宽度
-            底边 = 顶边 + 新高度
+            # Center crop to target divisible size
+            left_edge = (scale_width_cn - new_width) // 2
+            top_edge = (scale_height_cn - new_height) // 2
+            right_side = left_edge + new_width
+            bottom_edge = top_edge + new_height
 
-            左边 = max(0, 左边)
-            顶边 = max(0, 顶边)
-            右边 = min(缩放宽度, 右边)
-            底边 = min(缩放高度, 底边)
+            left_edge = max(0, left_edge)
+            top_edge = max(0, top_edge)
+            right_side = min(scale_width_cn, right_side)
+            bottom_edge = min(scale_height_cn, bottom_edge)
 
-            img_scaled = img_scaled.crop((左边, 顶边, 右边, 底边))
-            mask_scaled = mask_scaled.crop((左边, 顶边, 右边, 底边))
+            img_scaled = img_scaled.crop((left_edge, top_edge, right_side, bottom_edge))
+            mask_scaled = mask_scaled.crop((left_edge, top_edge, right_side, bottom_edge))
 
-            # 最终确保尺寸正确
-            if img_scaled.size != (新宽度, 新高度):
-                img_scaled = img_scaled.resize((新宽度, 新高度), self.获取插值方法(插值方法))
-                mask_scaled = mask_scaled.resize((新宽度, 新高度), self.获取插值方法(插值方法))
+            # Final ensure correct size
+            if img_scaled.size != (new_width, new_height):
+                img_scaled = img_scaled.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
+                mask_scaled = mask_scaled.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
         else:
-            # 不应用整除数，保持原始逻辑
-            宽比 = 新宽度 / 原宽度
-            高比 = 新高度 / 原高度
-            比例 = min(宽比, 高比)
+            # Do not apply integer division, keep original logic
+            aspect_ratio = new_width / original_width
+            height_ratio = new_height / original_height
+            ratio = min(aspect_ratio, height_ratio)
 
-            缩放宽度 = round(原宽度 * 比例)
-            缩放高度 = round(原高度 * 比例)
+            scale_width_cn = round(original_width * ratio)
+            scale_height_cn = round(original_height * ratio)
 
-            img_scaled = img.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
-            mask_scaled = mask.resize((缩放宽度, 缩放高度), self.获取插值方法(插值方法))
+            img_scaled = img.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
+            mask_scaled = mask.resize((scale_width_cn, scale_height_cn), self.get_interpolation_method(interpolation_method))
 
-            if 缩放宽度 != 新宽度 or 缩放高度 != 新高度:
-                左边 = (缩放宽度 - 新宽度) // 2
-                顶边 = (缩放高度 - 新高度) // 2
-                右边 = 左边 + 新宽度
-                底边 = 顶边 + 新高度
+            if scale_width_cn != new_width or scale_height_cn != new_height:
+                left_edge = (scale_width_cn - new_width) // 2
+                top_edge = (scale_height_cn - new_height) // 2
+                right_side = left_edge + new_width
+                bottom_edge = top_edge + new_height
 
-                左边 = max(0, 左边)
-                顶边 = max(0, 顶边)
-                右边 = min(缩放宽度, 右边)
-                底边 = min(缩放高度, 底边)
+                left_edge = max(0, left_edge)
+                top_edge = max(0, top_edge)
+                right_side = min(scale_width_cn, right_side)
+                bottom_edge = min(scale_height_cn, bottom_edge)
 
-                img_scaled = img_scaled.crop((左边, 顶边, 右边, 底边))
-                mask_scaled = mask_scaled.crop((左边, 顶边, 右边, 底边))
+                img_scaled = img_scaled.crop((left_edge, top_edge, right_side, bottom_edge))
+                mask_scaled = mask_scaled.crop((left_edge, top_edge, right_side, bottom_edge))
 
-            if img_scaled.size != (新宽度, 新高度):
-                img_scaled = img_scaled.resize((新宽度, 新高度), self.获取插值方法(插值方法))
-                mask_scaled = mask_scaled.resize((新宽度, 新高度), self.获取插值方法(插值方法))
+            if img_scaled.size != (new_width, new_height):
+                img_scaled = img_scaled.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
+                mask_scaled = mask_scaled.resize((new_width, new_height), self.get_interpolation_method(interpolation_method))
 
-        return img_scaled, mask_scaled, 新宽度, 新高度
+        return img_scaled, mask_scaled, new_width, new_height
 
-    def 获取插值方法(self, 插值名称):
-        插值映射 = {
-            "双线性插值": Image.BILINEAR,
-            "双三次插值": Image.BICUBIC,
-            "邻近-精确": Image.NEAREST,
+    def get_interpolation_method(self, interpolation_name):
+        interpolation_map = {
+            "bilinear": Image.BILINEAR,
+            "bicubic": Image.BICUBIC,
+            "nearest_exact": Image.NEAREST,
             "Lanczos": Image.LANCZOS,
-            "区域": Image.BOX
+            "area": Image.BOX
         }
-        return 插值映射.get(插值名称, Image.LANCZOS)
+        return interpolation_map.get(interpolation_name, Image.LANCZOS)
 
     def tensor2pil(self, image):
-        """处理批次和单张图像的tensor到PIL转换"""
+        """Convert batch and single image tensors to PIL"""
         if len(image.shape) == 4:
             image = image[0]
         image_np = image.cpu().numpy()
@@ -711,7 +711,7 @@ class 图像缩放V2_孤海:
         return Image.fromarray(image_np)
 
     def tensor2mask(self, mask):
-        """处理批次和单张遮罩的tensor到PIL转换"""
+        """Convert batch and single mask tensors to PIL"""
         if len(mask.shape) == 3:
             mask = mask[0]
         elif len(mask.shape) == 4:
@@ -721,91 +721,91 @@ class 图像缩放V2_孤海:
         return Image.fromarray(mask_np, mode='L')
 
     def pil2tensor(self, image):
-        """PIL图像转换为tensor"""
+        """PIL Image to Tensor Conversion"""
         image_np = np.array(image).astype(np.float32) / 255.0
         return torch.from_numpy(image_np).unsqueeze(0)
 
     def pil2mask(self, image):
-        """PIL遮罩转换为tensor"""
+        """PIL Mask to Tensor Conversion"""
         image_np = np.array(image.convert("L")).astype(np.float32) / 255.0
         return torch.from_numpy(image_np).unsqueeze(0)
 
 
-class 长边短边:
+class long_short_side:
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {},
             "optional": {
-                "图像": ("IMAGE",),
-                "宽度": ("INT", {"forceInput": True}),
-                "高度": ("INT", {"forceInput": True}),
+                "image": ("IMAGE",),
+                "width": ("INT", {"forceInput": True}),
+                "height": ("INT", {"forceInput": True}),
             },
         }
 
     RETURN_TYPES = ("INT", "INT", "FLOAT")
-    RETURN_NAMES = ("长边", "短边", "比值")
-    FUNCTION = "计算"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("long_edge", "short_edge", "Ratio")
+    FUNCTION = "calculate"
+    CATEGORY = "💧 Goohai Toolbox/Image"
 
     @staticmethod
-    def _安全整数(数值):
+    def _safe_int(value):
         try:
-            if hasattr(数值, "item"):
-                数值 = 数值.item()
-            return max(0, int(数值))
+            if hasattr(value, "item"):
+                value = value.item()
+            return max(0, int(value))
         except (TypeError, ValueError, OverflowError, RuntimeError):
             return None
 
-    def 计算(self, 图像=None, 宽度=None, 高度=None):
+    def calculate(self, image=None, width=None, height=None):
         try:
-            图像宽度 = 图像高度 = None
-            单值输入 = False
-            if 图像 is not None:
+            image_width = image_height = None
+            single_value_input = False
+            if image is not None:
                 try:
-                    形状 = tuple(图像.shape)
-                    if len(形状) >= 3:
-                        图像高度 = self._安全整数(形状[-3])
-                        图像宽度 = self._安全整数(形状[-2])
+                    shape = tuple(image.shape)
+                    if len(shape) >= 3:
+                        image_height = self._safe_int(shape[-3])
+                        image_width = self._safe_int(shape[-2])
                 except (AttributeError, TypeError, ValueError, IndexError):
                     pass
 
-            if 图像宽度 is not None and 图像高度 is not None:
-                最终宽度, 最终高度 = 图像宽度, 图像高度
+            if image_width is not None and image_height is not None:
+                final_width, final_height = image_width, image_height
             else:
-                输入宽度 = self._安全整数(宽度)
-                输入高度 = self._安全整数(高度)
-                if 输入宽度 is None and 输入高度 is None:
-                    最终宽度 = 最终高度 = 0
-                elif 输入宽度 is None:
-                    最终宽度 = 最终高度 = 输入高度
-                    单值输入 = True
-                elif 输入高度 is None:
-                    最终宽度 = 最终高度 = 输入宽度
-                    单值输入 = True
-                elif 输入宽度 == 0 and 输入高度 > 0:
-                    最终宽度 = 最终高度 = 输入高度
-                    单值输入 = True
-                elif 输入高度 == 0 and 输入宽度 > 0:
-                    最终宽度 = 最终高度 = 输入宽度
-                    单值输入 = True
+                input_width = self._safe_int(width)
+                input_height = self._safe_int(height)
+                if input_width is None and input_height is None:
+                    final_width = final_height = 0
+                elif input_width is None:
+                    final_width = final_height = input_height
+                    single_value_input = True
+                elif input_height is None:
+                    final_width = final_height = input_width
+                    single_value_input = True
+                elif input_width == 0 and input_height > 0:
+                    final_width = final_height = input_height
+                    single_value_input = True
+                elif input_height == 0 and input_width > 0:
+                    final_width = final_height = input_width
+                    single_value_input = True
                 else:
-                    最终宽度, 最终高度 = 输入宽度, 输入高度
+                    final_width, final_height = input_width, input_height
 
-            长边 = max(最终宽度, 最终高度)
-            短边 = min(最终宽度, 最终高度)
-            比值 = float(最终宽度 / 最终高度) if 最终高度 and not 单值输入 else 0.0
-            return (int(长边), int(短边), 比值)
+            long_side = max(final_width, final_height)
+            short_side = min(final_width, final_height)
+            ratio_value = float(final_width / final_height) if final_height and not single_value_input else 0.0
+            return (int(long_side), int(short_side), ratio_value)
         except Exception:
-            # 节点作为尺寸兜底工具时，任何异常都返回稳定的零值。
+            # When the node acts as a fallback for dimensions, any anomaly returns stable zero values.
             return (0, 0, 0.0)
 
 
 NODE_CLASS_MAPPINGS = {
-    "图像缩放V2_孤海": 图像缩放V2_孤海,
-    "长边短边": 长边短边,
+    "图像缩放V2_孤海": image_scale_v2_guhai,
+    "长边短边": long_short_side,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "图像缩放V2_孤海": "图像缩放V2 孤海",
-    "长边短边": "长边短边",
+    "图像缩放V2_孤海": "Image scaling V2 Goohai",
+    "长边短边": "Long side short side",
 }

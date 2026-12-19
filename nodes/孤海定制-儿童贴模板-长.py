@@ -5,60 +5,60 @@ import sys
 
 class GuhaiCustomChildrenStickerLong:
     """
-    孤海定制-儿童贴模板-长
-    根据两个下拉菜单选择输出对应的图像路径和尺寸
+    Goohai Custom-Children Collage Template-Long
+    Output corresponding image path and size based on two dropdown selections
     """
     
-    # 使用原始字符串避免转义问题
+    # Use raw string to avoid escape issues
     TEMPLATE_STYLES = r"""
-【01. 彩虹小飞机圆+长】{image_display\PNG长\01. 彩虹小飞机圆+长.png}
-【02. 粉色小熊】{image_display\PNG长\02. 粉色小熊.png}
-【03. 粉色星星圆+长】{image_display\PNG长\03. 粉色星星圆+长.png}
-【04. 黄白圆+长】{image_display\PNG长\04. 黄白圆+长.png}
-【05. 蓝色小熊】{image_display\PNG长\05. 蓝色小熊.png}
-【06. 绿色小熊】{image_display\PNG长\06. 绿色小熊.png}
-【07. 绿色圆+长】{image_display\PNG长\07. 绿色圆+长.png}
-【08. 小蜜蜂圆+长】{image_display\PNG长\08. 小蜜蜂圆+长.png}
-【09. 小太阳月亮圆+长】{image_display\PNG长\09. 小太阳月亮圆+长.png}
-【10. 长款爱心小屋】{image_display\PNG长\10. 长款爱心小屋.png}
-【11. 长款彩虹太阳】{image_display\PNG长\11. 长款彩虹太阳.png}
-【12. 长款海船】{image_display\PNG长\12. 长款海船.png}
-【13. 长款蝴蝶结】{image_display\PNG长\13. 长款蝴蝶结.png}
-【14. 长款火箭】{image_display\PNG长\14. 长款火箭.png}
-【15. 长款鲸鱼】{image_display\PNG长\15. 长款鲸鱼.png}
-【16. 长款马卡龙星星】{image_display\PNG长\16. 长款马卡龙星星.png}
-【17. 长款小房子】{image_display\PNG长\17. 长款小房子.png}
-【18. 长款小海狮】{image_display\PNG长\18. 长款小海狮.png}
-【19. 长款小鸡】{image_display\PNG长\19. 长款小鸡.png}
-【20. 长款小兔子】{image_display\PNG长\20. 长款小兔子.png}
-【21. 长款小蜗牛】{image_display\PNG长\21. 长款小蜗牛.png}
-【22. 长款星星】{image_display\PNG长\22. 长款星星.png}
-【23. 长款樱桃】{image_display\PNG长\23. 长款樱桃.png}
-【24. 紫色小熊】{image_display\PNG长\24. 紫色小熊.png}
-【25. 紫色圆+长】{image_display\PNG长\25. 紫色圆+长.png}
+【01. Rainbow small plane round+long】{image_display\PNG long\01. Rainbow small plane round+long.png}
+【02. Pink little bear】{image_display\PNG long\02. Pink little bear.png}
+【03. Pink star round+long】{image_display\PNG long\03. Pink star round+long.png}
+【04. Yellow white round+long】{image_display\PNG long\04. Yellow white round+long.png}
+【05. Blue little bear】{image_display\PNG long\05. Blue little bear.png}
+【06. Green little bear】{image_display\PNG long\06. Green little bear.png}
+【07. Green round+long】{image_display\PNG long\07. Green round+long.png}
+【08. Little bee round+long】{image_display\PNG long\08. Little bee round+long.png}
+【09. Small sun moon round+long】{image_display\PNG long\09. Small sun moon round+long.png}
+【10. Long heart house】{image_display\PNG long\10. Long heart house.png}
+【11. Long rainbow sun】{image_display\PNG long\11. Long rainbow sun.png}
+【12. Long sea ship】{image_display\PNG long\12. Long sea ship.png}
+【13. Long bow】{image_display\PNG long\13. Long bow.png}
+【14. Long rocket】{image_display\PNG long\14. Long rocket.png}
+【15. Long whale】{image_display\PNG long\15. Long whale.png}
+【16. Long macaron star】{image_display\PNG long\16. Long macaron star.png}
+【17. Long little house】{image_display\PNG long\17. Long little house.png}
+【18. Long little sea lion】{image_display\PNG long\18. Long little sea lion.png}
+【19. Long little chicken】{image_display\PNG long\19. Long little chicken.png}
+【20. Long little rabbit】{image_display\PNG long\20. Long little rabbit.png}
+【21. Long little snail】{image_display\PNG long\21. Long little snail.png}
+【22. Long star】{image_display\PNG long\22. Long star.png}
+【23. Long cherry】{image_display\PNG long\23. Long cherry.png}
+【24. Purple little bear】{image_display\PNG long\24. Purple little bear.png}
+【25. Purple round+long】{image_display\PNG long\25. Purple round+long.png}
     """
     
-    # 尺寸清单同样使用原始字符串
+    # Size list also uses original string
     LAYOUT_SIZES = r"""
-【小号 78贴】{小号 78贴}
-【中号 60贴】{中号 60贴}
-【大号 44贴】{大号 44贴}
-【特大号 30贴】{特大号 30贴}
-【超大号 20贴】{超大号 20贴}
-【（小份） 小号 36贴】{（小份） 小号 36贴}
-【（小份） 中号 30贴】{（小份） 中号 30贴}
-【（小份） 大号 20贴】{（小份） 大号 20贴}
-【（组合） 大24 + 中30】{（组合） 大24 + 中30}
-【（组合） 大16 + 中20 + 小24】{（组合） 大16 + 中20 + 小24}
+【Small size 78 stickers】{Small size 78 stickers}
+【Medium size 60 stickers】{Medium size 60 stickers}
+【Large size 44 stickers】{Large size 44 stickers}
+【Extra large size 30 stickers】{Extra large size 30 stickers}
+【Super large size 20 stickers】{Super large size 20 stickers}
+【(Small) Small 36 sheets】{(Small) Small 36 sheets}
+【(Small) Medium 30 sheets】{(Small) Medium 30 sheets}
+【(Small) Large 20 sheets】{(Small) Large 20 sheets}
+【(Combo) Large 24 + Medium 30】{(Combo) Large 24 + Medium 30}
+【(Combo) Large 16 + Medium 20 + Small 24】{(Combo) Large 16 + Medium 20 + Small 24}
     """
     
-    # 预解析的列表
+    # Pre-parsed list
     _parsed_templates = None
     _parsed_sizes = None
     
     @classmethod
     def _parse_list(cls, text):
-        """解析清单文本，返回(显示文本, 对应值)的列表"""
+        """Parse Manifest Text, Return List of (Display Text, Corresponding Value)"""
         parsed = []
         pattern = r"【(.+?)】{([^}]+)}"
         for line in text.splitlines():
@@ -71,79 +71,79 @@ class GuhaiCustomChildrenStickerLong:
                 value = match.group(2).strip()
                 parsed.append((display, value))
             else:
-                print(f"[孤海定制] 忽略无法解析的行: {line}")
+                print(f"[Goohai] Skipping unparseable line: {line}")
         return parsed
     
     @classmethod
     def get_template_styles(cls):
-        """获取解析后的模板样式列表"""
+        """Get parsed template style list"""
         if cls._parsed_templates is None:
             cls._parsed_templates = cls._parse_list(cls.TEMPLATE_STYLES)
         return cls._parsed_templates
     
     @classmethod
     def get_layout_sizes(cls):
-        """获取解析后的拼版尺寸列表"""
+        """Get parsed layout size list"""
         if cls._parsed_sizes is None:
             cls._parsed_sizes = cls._parse_list(cls.LAYOUT_SIZES)
         return cls._parsed_sizes
     
     @classmethod
     def INPUT_TYPES(cls):
-        """定义输入类型"""
+        """Define Input Type"""
         templates = cls.get_template_styles()
         sizes = cls.get_layout_sizes()
         
-        # 创建下拉菜单选项
+        # Create dropdown menu options
         template_choices = [display for display, _ in templates]
         size_choices = [display for display, _ in sizes]
         
         return {
             "required": {
-                "模板样式": (template_choices, {"default": template_choices[0] if template_choices else ""}),
-                "拼版尺寸": (size_choices, {"default": size_choices[0] if size_choices else ""}),
+                "template_style": (template_choices, {"default": template_choices[0] if template_choices else ""}),
+                "impose_size": (size_choices, {"default": size_choices[0] if size_choices else ""}),
             }
         }
     
     RETURN_TYPES = ("STRING", "STRING")
-    RETURN_NAMES = ("图像路径", "尺寸")
+    RETURN_NAMES = ("image_path", "size")
     FUNCTION = "get_selected"
-    CATEGORY = "💧孤海工具箱/排版"
+    CATEGORY = "💧 Goohai Toolbox/Layout"
     
-    def get_selected(self, 模板样式, 拼版尺寸):
-        """根据选择输出对应的图像路径（自动转换路径分隔符）和尺寸"""
-        # 获取选中的模板路径
+    def get_selected(self, template_style, layout_size):
+        """Output the selected image path (auto path separators) and size"""
+        # Get selected template path
         selected_path = ""
         for display, path in self.get_template_styles():
-            if display == 模板样式:
-                # 直接使用原始路径，不再进行任何转义处理
+            if display == template_style:
+                # Directly use the original path, no further escaping processing
                 selected_path = path
                 
-                # 检查是否为URL，URL不转换路径分隔符
-                if not urllib.parse.urlparse(path).scheme:  # 仅处理本地路径
-                    # 关键优化：根据操作系统自动转换路径分隔符
+                # Check if URL; URLs do not convert path separators
+                if not urllib.parse.urlparse(path).scheme:  # Only handle local paths
+                    # Key optimization: automatically convert path separators based on OS
                     if sys.platform.startswith('win'):
-                        # Windows系统保持反斜杠
+                        # Windows systems keep backslashes
                         selected_path = path.replace('/', '\\')
                     else:
-                        # Linux/macOS系统使用正斜杠
+                        # Linux/macOS systems use forward slashes
                         selected_path = path.replace('\\', '/')
                 break
         
-        # 获取选中的尺寸
+        # Get selected size
         selected_size = ""
         for display, size in self.get_layout_sizes():
-            if display == 拼版尺寸:
+            if display == layout_size:
                 selected_size = size
                 break
         
         return (selected_path, selected_size)
 
-# 节点注册映射
+# Node registration mapping
 NODE_CLASS_MAPPINGS = {
     "GuhaiCustomChildrenStickerLong": GuhaiCustomChildrenStickerLong
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuhaiCustomChildrenStickerLong": "孤海定制-儿童贴模板-长"
+    "GuhaiCustomChildrenStickerLong": "Goohai Custom - Kids Sticker Template - Long"
 }

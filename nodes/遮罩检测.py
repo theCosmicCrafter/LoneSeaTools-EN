@@ -3,8 +3,8 @@ import torch
 
 class GuHaiMaskDetect:
     """
-    孤海遮罩检测
-    输入遮罩自动检测有效区域
+    Goohai Mask Detection
+    Input mask auto-detects valid area
     """
     
     def __init__(self):
@@ -14,8 +14,8 @@ class GuHaiMaskDetect:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "遮罩": ("MASK",),
-                "过滤最小值": ("FLOAT", {
+                "mask": ("MASK",),
+                "filter_minimum": ("FLOAT", {
                     "default": 3.0,
                     "min": 0.0,
                     "max": 10.0,
@@ -26,30 +26,30 @@ class GuHaiMaskDetect:
         }
 
     RETURN_TYPES = ("BOOLEAN",)
-    RETURN_NAMES = ("是否存在遮罩",)
+    RETURN_NAMES = ("Whether mask exists",)
     FUNCTION = "detect"
-    CATEGORY = "💧孤海工具箱/遮罩"
+    CATEGORY = "💧 Goohai Toolbox/Mask"
 
-    def detect(self, 遮罩, 过滤最小值):
-        # 将遮罩转为numpy数组
-        mask_np = 遮罩.cpu().numpy().squeeze()
+    def detect(self, mask, filter_min_value):
+        # Convert mask to numpy array
+        mask_np = mask.cpu().numpy().squeeze()
         
-        # 判断是否存在大于0.5的像素
+        # Determine if there are pixels greater than 0.5
         has_mask = np.any(mask_np > 0.5)
         
-        # 当过滤最小值为0时直接返回
-        if 过滤最小值 == 0:
-            return (bool(has_mask),)  # 修正括号闭合
+        # Return directly when filtering minimum value is 0
+        if filter_min_value == 0:
+            return (bool(has_mask),)  # Fix bracket closure
         
-        # 需要计算面积的情况
+        # Case requiring area calculation
         if has_mask:
-            # 计算有效面积（像素值>0.5的视为有效）
+            # Calculate effective area (pixel_value>0.5 considered valid)
             valid_area = np.sum(mask_np > 0.5)
             total_pixels = mask_np.size
             area_ratio = (valid_area / total_pixels) * 100
             
-            # 判断面积是否达到阈值
-            return (bool(area_ratio >= 过滤最小值),)  # 修正括号闭合
+            # Determine if the area reaches the threshold
+            return (bool(area_ratio >= filter_min_value),)  # Fix bracket closure
         
         return (False,)
 
@@ -58,5 +58,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuHaiMaskDetect": "孤海遮罩检测"
+    "GuHaiMaskDetect": "Goohai Mask Detection"
 }

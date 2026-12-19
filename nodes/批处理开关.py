@@ -3,36 +3,36 @@ import comfy.utils
 
 class GuHaiParameterSummary:
     FUNCTION = "get_params"    
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧 Goohai Toolbox/Logic"
     RETURN_TYPES = ("BOOLEAN", "BOOLEAN", "FLOAT", "FLOAT")
-    RETURN_NAMES = ("布尔1", "布尔2", "浮点1", "浮点2")
+    RETURN_NAMES = ("Boolean1", "Boolean2", "Float 1", "Float 2")
     
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "批量处理": ("BOOLEAN", {
+                "batch_process": ("BOOLEAN", {
                     "default": False,
-                    "label": "批量处理",
-                    "display": ["关", "开"]  # 添加自定义显示
+                    "label": "batch_process",
+                    "display": ["Off", "On"]  # Add custom display
                 }),
-                "包含子文件夹": ("BOOLEAN", {
+                "include_subdirs": ("BOOLEAN", {
                     "default": False,
-                    "label": "包含子文件夹",
-                    "display": ["关", "开"]  # 添加自定义显示
+                    "label": "include_subdirs",
+                    "display": ["Off", "On"]  # Add custom display
                 }),
-                "头顶比例": ("FLOAT", {"min": 0, "max": 0.5, "default": 0.1, "step": 0.01, "label": "头顶比例"}),
-                "人脸占比": ("FLOAT", {"min": 0.1, "max": 0.8, "default": 0.5, "step": 0.01, "label": "人脸占比"}),
+                "top_of_head_proportion": ("FLOAT", {"min": 0, "max": 0.5, "default": 0.1, "step": 0.01, "label": "top_of_head_proportion"}),
+                "face_ratio": ("FLOAT", {"min": 0.1, "max": 0.8, "default": 0.5, "step": 0.01, "label": "face_ratio"}),
             }
         }
 
-    def get_params(self, 批量处理, 包含子文件夹, 头顶比例, 人脸占比):
-        return (批量处理, 包含子文件夹, 头顶比例, 人脸占比)
+    def get_params(self, batch_process, include_subfolders, headroom_ratio, face_ratio):
+        return (batch_process, include_subfolders, headroom_ratio, face_ratio)
 
 NODE_CLASS_MAPPINGS = {
     "GuHaiParameterSummary": GuHaiParameterSummary
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuHaiParameterSummary": "孤海批处理开关"
+    "GuHaiParameterSummary": "Goohai Batch Processing Switch"
 }

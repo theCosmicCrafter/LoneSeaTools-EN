@@ -34,7 +34,7 @@ app.registerExtension({
     name: "goohaitools.ignore_groups",
 
     async beforeRegisterNodeDef(nodeType, nodeData) {
-        if (nodeData.name !== "忽略多组孤海") return;
+        if (nodeData.name !== "ignoremultiplegroupsgoohai") return;
 
         const origCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
@@ -59,7 +59,7 @@ app.registerExtension({
         nodeType.prototype.getExtraMenuOptions = function (canvas, options) {
             if (origGetExtra) origGetExtra.apply(this, arguments);
             options.unshift({
-                content: "🎮  忽略多组_孤海 设置",
+                content: "🎮  Ignore Multi-Group_Goohai Settings",
                 callback: () => {
                     if (this._guhaiShowSettings) {
                         this._guhaiShowSettings(
@@ -333,7 +333,7 @@ function buildIgnoreGroupsUI(node) {
     }
 
 
-    /* ── 优化：rawGroups 缓存机制 ── */
+    /* ── Optimization: rawGroups cache mechanism ── */
     let _rgCache = null;
     let subscribed = false;
     const graphWatchers = new Map();
@@ -438,7 +438,7 @@ function buildIgnoreGroupsUI(node) {
     }
 
     function bypassGroup(grp, cachedAll) {
-        // 只记住单选子控制器的选择，普通子组和散节点不保存状态。
+        // Only remember the selection of single-choice sub-controllers; normal subgroups and scattered nodes do not save state.
         const selections = getChildSelections(grp, cachedAll);
         if (getGroupState(grp, cachedAll) !== false) {
             childSelections["group:" + grp.key] = Object.fromEntries(
@@ -541,7 +541,7 @@ function buildIgnoreGroupsUI(node) {
     rootEl.className = "guhai-ig " + _uid;
     rootEl.style.visibility = "hidden";
 
-    /* ── 优化：wheel 监听器只绑定一次，不再在 buildDom 中重复添加 ── */
+    /* ── Optimization: wheel listener bound only once, no longer added repeatedly in buildDom ── */
     rootEl.addEventListener("wheel", forwardWheelToCanvas, { passive: false });
 
     // Nodes 2.0 may reuse the Vue widget container after undo recreates the node.
@@ -599,14 +599,14 @@ function buildIgnoreGroupsUI(node) {
         const effectiveColor = nameColor;
 
         rootEl.innerHTML = "";
-        /* ── 优化：移除了此处的 wheel 监听器重复绑定 ── */
+        /* ── Optimization: Removed duplicate wheel listener binding here ── */
 
         const header = document.createElement("div");
         header.className = "guhai-ig-header";
         const gear = document.createElement("div");
         gear.className = "guhai-ig-gear";
         gear.innerHTML = gearSVG;
-        gear.title = "设置";
+        gear.title = "Settings";
         gear.addEventListener("mousedown", (e) => {
             e.preventDefault(); e.stopPropagation();
             showSettings(e.clientX, e.clientY);
@@ -619,7 +619,7 @@ function buildIgnoreGroupsUI(node) {
         if (!list.length) {
             const empty = document.createElement("div");
             empty.className = "guhai-ig-empty";
-            empty.textContent = "无匹配的非空组，请检查筛选设置";
+            empty.textContent = "No matching non-empty groups, please check filter settings";
             rootEl.appendChild(empty);
         } else {
             const h = calcHeight();
@@ -705,7 +705,7 @@ function buildIgnoreGroupsUI(node) {
         lastSig = sig;
         const stateChanged = syncExternalState(cachedAll);
 
-        // 刷新只同步界面；节点状态只由明确的开关操作修改。
+        // Refresh only syncs the interface; node state is modified only by explicit toggle actions.
         updateDynamicStyles();
         buildDom(forceApply || stateChanged || listChanged);
         updateQuickFilter?.();
@@ -721,7 +721,7 @@ function buildIgnoreGroupsUI(node) {
 
         const onList = mode === "default" ? []
             : list.filter(g => getGroupState(g, cachedAll) !== false);
-        // 外部操作导致多组同时开启时，点击任一组即可重新选中它。
+        // When external actions cause multiple groups to open simultaneously, clicking any group will re-select it.
         if (isOn && (mode === "default" || onList.length === 1)) {
             if (mode === "always_one") return;
             bypassGroup(grp, cachedAll);
@@ -873,7 +873,7 @@ function buildIgnoreGroupsUI(node) {
         }
 
         const titleEl = document.createElement("div");
-        titleEl.textContent = "🎮  忽略多组_孤海 设置";
+        titleEl.textContent = "🎮 Ignore Multiple Groups_GuHai Settings";
         Object.assign(titleEl.style, {
             fontSize: "15px", fontWeight: "bold", marginBottom: "14px",
             color: "var(--input-text)", borderBottom: "1px solid var(--border-color)", paddingBottom: "8px",
@@ -881,7 +881,7 @@ function buildIgnoreGroupsUI(node) {
         pop.appendChild(titleEl);
 
         const dLabel = document.createElement("div");
-        dLabel.textContent = "路由控制";
+        dLabel.textContent = "Routing Control";
         Object.assign(dLabel.style, { fontSize: "13px", fontWeight: "bold", marginBottom: "6px" });
         pop.appendChild(dLabel);
 
@@ -893,26 +893,26 @@ function buildIgnoreGroupsUI(node) {
         dRadioBypass.value = "bypass"; dRadioBypass.checked = !igDisable; dRadioBypass.style.cursor = "pointer";
         const dLblBypass = document.createElement("label");
         dLblBypass.style.cursor = "pointer"; dLblBypass.style.fontSize = "13px";
-        dLblBypass.appendChild(dRadioBypass); dLblBypass.appendChild(document.createTextNode(" 绕过（ctrl+b）"));
+        dLblBypass.appendChild(dRadioBypass); dLblBypass.appendChild(document.createTextNode(" Bypass (ctrl+b)"));
 
         const dRadioDisable = document.createElement("input");
         dRadioDisable.type = "radio"; dRadioDisable.name = "guhai_ig_close_mode";
         dRadioDisable.value = "disable"; dRadioDisable.checked = !!igDisable; dRadioDisable.style.cursor = "pointer";
         const dLblDisable = document.createElement("label");
         dLblDisable.style.cursor = "pointer"; dLblDisable.style.fontSize = "13px";
-        dLblDisable.appendChild(dRadioDisable); dLblDisable.appendChild(document.createTextNode(" 禁用（ctrl+m）"));
+        dLblDisable.appendChild(dRadioDisable); dLblDisable.appendChild(document.createTextNode(" Disable (ctrl+m)"));
 
         dRow.appendChild(dLblBypass); dRow.appendChild(dLblDisable); pop.appendChild(dRow);
         dRadioBypass.addEventListener("change", applyAll);
         dRadioDisable.addEventListener("change", applyAll);
 
         const fLabel = document.createElement("div");
-        fLabel.textContent = "关键词筛选";
+        fLabel.textContent = "Keyword Filtering";
         Object.assign(fLabel.style, { fontSize: "13px", fontWeight: "bold", marginBottom: "4px" });
         pop.appendChild(fLabel);
 
         const fInput = document.createElement("input");
-        fInput.type = "text"; fInput.value = filter; fInput.placeholder = "留空 = 不限关键词";
+        fInput.type = "text"; fInput.value = filter; fInput.placeholder = "Leave blank = no keyword limit";
         Object.assign(fInput.style, {
             width: "100%", padding: "5px 8px", fontSize: "13px",
             background: "var(--comfy-input-bg)", border: "1px solid var(--border-color)", borderRadius: "4px",
@@ -926,7 +926,7 @@ function buildIgnoreGroupsUI(node) {
         });
 
         const quickLabel = document.createElement("div");
-        quickLabel.textContent = "快速筛选";
+        quickLabel.textContent = "Quick Filter";
         Object.assign(quickLabel.style, { fontSize: "13px", fontWeight: "bold", marginBottom: "4px" });
         pop.appendChild(quickLabel);
 
@@ -954,7 +954,7 @@ function buildIgnoreGroupsUI(node) {
         updateQuickFilter = () => {
             const groups = matchingGroups();
             const count = groups.filter(g => selectedGroups === null || selectedGroups.has(g.selectionKey)).length;
-            quickText.textContent = `已选 ${count} / ${groups.length} 个组`;
+            quickText.textContent = `Selected ${count} / ${groups.length} groups`;
             if (!quickPanel) return;
             const sig = JSON.stringify(groups.map(g => [g.selectionKey, g.title, selectedGroups?.has(g.selectionKey)]));
             if (sig === quickPanelSig) return;
@@ -976,7 +976,7 @@ function buildIgnoreGroupsUI(node) {
             selectAll.disabled = groups.length === 0;
             Object.assign(selectAll.style, { margin: "0", flexShrink: "0", cursor: "pointer" });
             selectAllRow.appendChild(selectAll);
-            selectAllRow.appendChild(document.createTextNode("全选"));
+            selectAllRow.appendChild(document.createTextNode("Select All"));
             selectAll.addEventListener("change", () => {
                 if (selectedGroups === null) selectedGroups = new Set(rawGroups().map(g => g.selectionKey));
                 for (const g of groups) {
@@ -1022,7 +1022,7 @@ function buildIgnoreGroupsUI(node) {
             }
             if (!groups.length) {
                 const empty = document.createElement("div");
-                empty.textContent = "无匹配的组";
+                empty.textContent = "No Matching Group";
                 Object.assign(empty.style, { padding: "8px", fontSize: "13px", color: "var(--descrip-text)" });
                 quickPanel.appendChild(empty);
             }
@@ -1061,7 +1061,7 @@ function buildIgnoreGroupsUI(node) {
         document.addEventListener("mousedown", closeQuickPanel);
 
         const mLabel = document.createElement("div");
-        mLabel.textContent = "切换模式";
+        mLabel.textContent = "Switch mode";
         Object.assign(mLabel.style, { fontSize: "13px", fontWeight: "bold", marginBottom: "4px" });
         pop.appendChild(mLabel);
 
@@ -1071,14 +1071,14 @@ function buildIgnoreGroupsUI(node) {
             background: "var(--comfy-input-bg)", border: "1px solid var(--border-color)", borderRadius: "4px",
             color: "var(--input-text)", outline: "none", boxSizing: "border-box", marginBottom: "14px",
         });
-        [["default","默认"],["always_one","始终开启1个"],["at_most_one","最多开启1个"]].forEach(([val, txt]) => {
+        [["default","default"],["always_one","Always keep 1 open"],["at_most_one","Max 1 enabled"]].forEach(([val, txt]) => {
             const opt = document.createElement("option"); opt.value = val; opt.textContent = txt; mSelect.appendChild(opt);
         });
         mSelect.value = mode; pop.appendChild(mSelect);
         mSelect.addEventListener("change", applyAll);
 
         const sLabel = document.createElement("div");
-        sLabel.textContent = "排序";
+        sLabel.textContent = "Sort";
         Object.assign(sLabel.style, { fontSize: "13px", fontWeight: "bold", marginBottom: "4px" });
         pop.appendChild(sLabel);
 
@@ -1088,14 +1088,14 @@ function buildIgnoreGroupsUI(node) {
             background: "var(--comfy-input-bg)", border: "1px solid var(--border-color)", borderRadius: "4px",
             color: "var(--input-text)", outline: "none", boxSizing: "border-box", marginBottom: "14px",
         });
-        [["position","按位置"],["alphabet","按首字母"]].forEach(([val, txt]) => {
+        [["position","By Position"],["alphabet","By First Letter"]].forEach(([val, txt]) => {
             const opt = document.createElement("option"); opt.value = val; opt.textContent = txt; sSelect.appendChild(opt);
         });
         sSelect.value = sortOrder; pop.appendChild(sSelect);
         sSelect.addEventListener("change", applyAll);
 
         const scaleLabel = document.createElement("div");
-        scaleLabel.textContent = "UI组件大小";
+        scaleLabel.textContent = "UI component size";
         Object.assign(scaleLabel.style, { fontSize: "13px", fontWeight: "bold", marginBottom: "4px" });
         pop.appendChild(scaleLabel);
 
@@ -1125,14 +1125,14 @@ function buildIgnoreGroupsUI(node) {
         });
 
         const tcLabel = document.createElement("div");
-        tcLabel.textContent = "主题颜色";
+        tcLabel.textContent = "Theme Color";
         Object.assign(tcLabel.style, {
             display: "flex", alignItems: "center", gap: "12px",
             fontSize: "13px", fontWeight: "bold", marginBottom: "4px",
         });
         const themeDark = document.createElement("input");
         const themeLight = document.createElement("input");
-        [[themeDark, "dark", "深色"], [themeLight, "light", "浅色"]].forEach(([radio, value, text]) => {
+        [[themeDark, "dark", "Dark Color"], [themeLight, "light", "Light Color"]].forEach(([radio, value, text]) => {
             radio.type = "radio";
             radio.name = _uid + "_theme_mode";
             radio.value = value;
@@ -1191,7 +1191,7 @@ function buildIgnoreGroupsUI(node) {
 
     function scheduleStateSync() {
         if (!subscribed || document.hidden || syncTimer !== null) return;
-        // 仅由事件安排一次同步，同一批操作共用一个回调。
+        // Only schedule one synchronous update per event batch; operations in the same batch share one callback.
         syncTimer = setTimeout(() => {
             syncTimer = null;
             if (!node.graph || document.hidden) return;
@@ -1228,7 +1228,7 @@ function buildIgnoreGroupsUI(node) {
         subscribed = true;
         rawGroups(true);
         document.addEventListener("keydown", onKeyDown, true);
-        // rgthree 等扩展可能只修改 mode 并重绘，在操作结束后读取最终状态。
+        // Extensions like rgthree may only modify mode and redraw, reading the final state after operations complete.
         document.addEventListener("pointerup", scheduleStateSync, true);
         document.addEventListener("click", scheduleStateSync, true);
         document.addEventListener("visibilitychange", scheduleStateSync);

@@ -1,189 +1,189 @@
-# Goohaitools-ComfyUI 孤海工具箱
+# Goohaitools-ComfyUI Guhai Toolbox
 
 [![GitHub](https://img.shields.io/badge/GitHub-Goohaitools--comfyui-1E90FF?style=flat-square)](https://github.com/goohai/Goohaitools-comfyui)
-[![B站](https://img.shields.io/badge/B站-孤海FOTO-FF69B4?style=flat-square&logo=bilibili)](https://space.bilibili.com/1194488958)
+[![Bilibili](https://img.shields.io/badge/Bilibili-GuHaiFOTO-FF69B4?style=flat-square&logo=bilibili)](https://space.bilibili.com/1194488958)
 
-## 🎬 视频教程
+## 🎬 Video Tutorials
 
-### 👉 [点击前往 B 站主页观看全部教程](https://space.bilibili.com/1194488958)
+### 👉 [Click to visit my Bilibili homepage to watch all tutorials](https://space.bilibili.com/1194488958)
 
-[![B站视频教程](https://img.shields.io/badge/B站-视频教程-FF69B4?style=for-the-badge&logo=bilibili)](https://space.bilibili.com/1194488958)
+[![Bilibili Video Tutorial](https://img.shields.io/badge/Bilibili-Video_Tutorial-FF69B4?style=for-the-badge&logo=bilibili)](https://space.bilibili.com/1194488958)
 
 ---
-## 🧩 RunningHub 工作流
+## 🧩 RunningHub Workflow
 
-### 👉 [点击访问我的 RunningHub 个人主页](https://www.runninghub.cn/user-center/1959241033525714946/webapp?inviteCode=rh-v1557)
+### 👉 [Click to visit my RunningHub personal homepage](https://www.runninghub.cn/user-center/1959241033525714946/webapp?inviteCode=rh-v1557)
 
 <a href="https://vibex.runninghub.cn/p/app-5b97e951de8d47aab61ce3e9731f50a9/?inviteCode=rh-v1557" target="_blank">
   <img src="https://www.runninghub.cn/assets/images/logo.png" alt="RunningHub" height="28" align="middle" />
-  <span style="display:inline-block;margin-left:8px;font-size:15px;font-weight:600;color:#1E90FF;vertical-align:middle;">RH Vibex主页 · 在线运行AI应用</span>
+  <span style="display:inline-block;margin-left:8px;font-size:15px;font-weight:600;color:#1E90FF;vertical-align:middle;">RH Vibex Homepage · Run AI Apps Online</span>
 </a>
 
 ---
 
-孤海（Goohai）ComfyUI 实用工具集，合集包含 **70+** 个实用节点，覆盖：文件夹批处理快速读图、指定 DPI 自动保存、多功能遮罩分析与运算、人脸自动矫正/对齐、证件照 & 身份证自动扶正拼版、图像自动排版、实用前端JS、取色器、数字混合运算、证件照可视化服装发型选择等。适合证件照/写真/批处理生产等场景。
+Goohai (Goohai) ComfyUI Utility Collection, containing **70+** practical nodes, covering: folder batch processing for fast image reading, automatic saving with specified DPI, multi-functional mask analysis and operations, face auto-correction/alignment, ID photo & ID card auto-upright collage, automatic image layout, practical frontend JS, color picker, digital blending operations, ID photo visual clothing/hair selection, etc. Suitable for ID photos/portraits/batch processing production scenarios.
 
 ---
 
-## 📦 节点总览
+## 📦 Node Overview
 
-所有节点默认位于 `🔵孤海/`（即 `孤海工具箱`）分类下，少量节点按功能归入子分类：`孤海/结婚登记照`、`孤海定制`、`image` 等。
+All nodes are located under the `💧Goohai Toolbox/` category, with a few nodes grouped into subcategories by function: `ID Photo`, `Image`, `Layout`, `Mask`, etc.
 
-### 📂 加载 & 文件夹 & 批处理
+### 📂 Load & Folders & Batch Processing
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **加载图像** | 增强版单图加载 |
-| **加载批次图像** | 从文件夹批量加载图像，支持批处理工作流 |
-| **📁文件夹图片统计** | 统计文件夹内图片数量 |
-| **文件夹数量统计** | 统计子文件夹数量 |
-| **文件夹索引** | 按序号读取文件夹内指定图片 |
-| **根据文件名识别尺寸** | 从文件名自动解析图像宽高 |
-| **批处理开关** | 批处理流中用于切换/汇总参数 |
-| **批处理进度条 🐋** | 批处理任务实时进度可视化 |
-| **自动新建文件夹** | 自动按规则创建输出目录 |
-| **自动切换正反斜杠** | Windows / Mac / Linux 路径斜杠自动兼容 |
-| **忽略多组** | 工作流中忽略多余分支输出 |
-| **字符串按类型分隔** | 按类型拆分混合字符串 |
+| **Load Image** | Enhanced single image loading |
+| **Load Batch Images** | Batch load images from folder, supports batch processing workflow |
+| **📁 Folder Image Statistics** | Count images in folder |
+| **Folder Count Statistics** | Count number of subfolders |
+| **Folder Index** | Read specified image in folder by index |
+| **Recognize Size by Filename** | Auto parse image width/height from filename |
+| **Batch Processing Switch** | Used to switch/aggregate parameters in batch processing flow |
+| **Batch Progress Bar 🐋** | Real-time progress visualization for batch tasks |
+| **Auto Create Folder** | Auto create output directory by rules |
+| **Auto Switch Forward/Backward Slash** | Windows / Mac / Linux path slash auto compatibility |
+| **Ignore Multiple Groups** | Ignore extra branch outputs in workflow |
+| **String Split by Type** | Split mixed string by type |
 
-### 💾 保存 & 输出
+### 💾 Save & Output
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **保存图像JPG** | 轻量化JPG 格式保存，减少等待时间 |
-| **图像保存** | 高级图像保存（高级参数）为批处理而生 |
+| **Save Image JPG** | Lightweight JPG format save, reduce waiting time |
+| **Image Save** | Advanced image save (advanced parameters) born for batch processing |
 
-### 📐 尺寸 & 缩放 & 裁剪
+### 📐 size & scale & crop
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **预设尺寸** | 常用尺寸快捷选项（证件照/社媒/打印等） |
-| **图像缩放V2** | 图像缩放 V2 增强版 |
-| **图像缩放按像素** | 按目标像素总数缩放 |
-| **图像缩放（范围）** | 在指定宽高范围内自适应缩放 |
-| **图像裁剪按比例** | 按宽高比裁剪 |
-| **图像裁剪（主体保护）** | 基于遮罩保护主体的智能裁剪 |
-| **图像旋转** | 图像旋转（常用角度选择） |
-| **外补画板（按目标宽高）** | 三合一外补画板 —— 按目标宽高 |
-| **外补画板（按比例）** | 三合一外补画板 —— 按比例 |
-| **外补画板（按方向）** | 三合一外补画板 —— 按方向 |
+| **preset_size** | Common size quick options (ID photos/social media/printing etc.) |
+| **Image Scale V2** | Image scaling V2 enhanced version |
+| **Image Scale by Pixels** | Scale by target total pixel count |
+| **Image Scale (Range)** | Adaptive scaling within specified width/height range |
+| **Image Crop by Ratio** | Crop by aspect ratio |
+| **Image Crop (Subject Protection)** | Intelligent crop based on mask protecting subject |
+| **Image Rotation** | Image rotation (common angle selection) |
+| **Outer Canvas Expansion (By Target Width/Height)** | Three-in-one outer canvas expansion —— By target width/height |
+| **Outer Canvas Expansion (By Ratio)** | Three-in-one outer canvas expansion —— By ratio |
+| **Outer Canvas Expansion (By Direction)** | Three-in-one outer canvas expansion —— By direction |
 
-### 🎨 排版 & 拼版
+### 🎨 Layout & Collage
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **单尺寸排版** | 单尺寸网格/证件照排版 |
-| **多尺寸混合排版** | 不同尺寸图片混合排版 |
-| **批量自动排版** | 批量自动排版到指定纸型/DPI |
-| **身份证自动扶正拼版** | 身份证自动旋转扶正并拼版 |
-| **图像嵌入** | 将图像嵌入PNG模板指定位置（水印/相框场景） |
+| **Single Size Layout** | Single size grid/ID photo layout |
+| **Multi-size Mixed Layout** | Mixed layout of different size images |
+| **Batch Auto Layout** | Batch auto layout to specified paper size/DPI |
+| **ID Card Auto Upright and Layout** | ID card auto rotate upright and layout |
+| **Image Embedding** | Embed image into specified position of PNG template (watermark/frame scenarios) |
 
-### 🎭 遮罩（Mask）处理
+### 🎭 mask（Mask）process
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **遮罩检测** | 自动检测图像生成遮罩 |
-| **遮罩分析** | 输出遮罩包围盒、面积、中心等信息 |
-| **遮罩比例计算** | 计算遮罩占图像比例 |
-| **遮罩对齐v2** | 遮罩与目标位置对齐 V2 |
-| **遮罩中心对齐** | 按遮罩中心对齐 |
-| **遮罩裁剪** | 根据遮罩裁剪图像 |
-| **遮罩裁剪V2** | 通过遮罩裁剪再贴回，解决采样像素偏移问题 |
-| **裁剪恢复** | 将裁剪后的图像恢复到原坐标 |
-| **遮罩模糊生长按比例** | 遮罩按比例模糊扩张/收缩 |
-| **遮罩混合运算** | 遮罩加减乘/交并补等运算 |
-| **头顶遮罩** | 自动生成头顶扩展遮罩（证件照换装/发型场景） |
-| **遮罩圆角消除** | 消除遮罩圆角带来的黑边 |
-| **Seg次序过滤** | Seg 分割次序过滤 |
-| **图像与遮罩预览** | 图像 + 遮罩实时预览 |
-| **图像与遮罩描边** | 沿遮罩边缘绘制描边 |
+| **Mask Detection** | Auto detect image to generate mask |
+| **Mask Analysis** | Output mask bounding box, area, center etc. info |
+| **Mask Ratio Calculation** | Calculate proportion of mask in image |
+| **Mask Alignment v2** | Mask alignment with target position V2 |
+| **Mask Center Alignment** | Align by mask center |
+| **Mask Crop** | Crop image based on mask |
+| **Mask Crop V2** | Crop via mask and paste back to solve sampling pixel offset issue |
+| **Crop Recovery** | Restore cropped image to original coordinates |
+| **Mask Blur Expansion by Ratio** | Expand/shrink mask by ratio blur |
+| **Mask Mixed Operations** | Mask add/subtract/multiply/intersection/union/complement etc. operations |
+| **Head Top Mask** | Auto generate head top expansion mask (ID photo outfit/hair scenarios) |
+| **Mask Corner Rounding Removal** | Remove black edges caused by mask corner rounding |
+| **Seg Order Filter** | Seg segmentation order filter |
+| **Image and Mask Preview** | image + mask real-time preview |
+| **Image and Mask Stroke** | Draw stroke along mask edge |
 
-### 🖼️ 图像处理
+### 🖼️ Image Processing
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **图像对比 视频对比 GH** | 图像/视频滑动对比、自动双拼、左右双拼、上下双拼，支持批次选择 |
-| **保留遮罩区域移除图像背景** | 保留遮罩内区域，外部背景移除 |
-| **移除纯色背景 v2** | 自动识别并移除纯色背景 |
-| **图像合并（遮罩）** | 基于遮罩合成两张图像 |
-| **图像差异到遮罩** | 两张图像差异生成遮罩 |
-| **图像添加水印** | 批量添加文字/图片水印 |
-| **图像组合批次** | 多批次图像合并 |
-| **自动分割图像** | 根据主体/空白自动切图 |
-| **图像亮度比较** | 比较图像亮度，输出更亮/更暗分支 |
-| **肤色差值** | 计算图像肤色差异，可用于肤色一致性判断 |
-| **主色提取（多版本兼容）** | 提取图像主色调 |
-| **颜色转换** | HSV/RGB/LAB 等颜色空间互转 |
-| **常用颜色🔵孤海** | 常用颜色快捷选取 |
-| **🎨 取色器 / 孤海 取色器（双）** | 图像拾色器（单色/双色） |
-| **自定义颜色** | 自定义颜色输出 |
+| **Image Comparison Video Comparison Guhai** | image/video sliding comparison, auto dual-splice, left-right dual-splice, top-bottom dual-splice, supports batch selection |
+| **Remove Image Background Keeping Mask Area** | Keep area inside mask, remove external background |
+| **Remove Solid Color Background v2** | Auto recognize and remove solid color background |
+| **Image Merge (mask)** | Composite two images based on mask |
+| **Image Difference to Mask** | Generate mask from difference between two images |
+| **Add Watermark to Image** | Batch add text/image watermark |
+| **Image Combination Batch** | Merge multiple batches of images |
+| **Auto Segment Image** | Auto cut image based on subject/blank space |
+| **Image Brightness Comparison** | Compare image brightness, output brighter/darker branch |
+| **Skin Tone Difference** | Calculate image skin tone difference, can be used for skin tone consistency judgment |
+| **Main Color Extraction (Multi-version Compatible)** | Extract main color tone of image |
+| **Color Conversion** | HSV/RGB/LAB etc. color space conversion |
+| **Common Colors Goohai** | Quick selection of common colors |
+| **🎨 Color Picker / Goohai Color Picker (Dual)** | Image color picker (single/dual color) |
+| **custom_color** | Custom color output |
 
-### 👤 人脸 & 证件照
+### 👤 Face & ID Photo
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **👤 人脸自动矫正** | 基于关键点自动矫正人脸角度 |
-| **面部对齐** | 双眼水平对齐，标准脸对齐 |
-| **证件照裁剪** | 按证件照规范（头肩比/位置）自动裁剪 |
-| **证件照服装发型** | 证件照服装/发型切换（内置男女士西装、马甲、衬衫、减龄上衣等几十套模板） |
-| **结婚登记照服装** | 结婚登记照服装切换模板 |
-| **证件照简易提示词** | 一键生成证件照常用提示词 |
-| **ID信息** | 身份证文字信息节点 |
-| **ID证生成器** | 身份证图片生成/排版节点 |
+| **👤 Face Auto-Correction** | Automatically correct face angle based on keypoints |
+| **Face Alignment** | Align eyes horizontally, standard face alignment |
+| **ID Photo Crop** | Auto crop according to ID photo standards (head/shoulder ratio/position) |
+| **ID Photo Outfit and Hair** | ID photo outfit/hair switch (built-in dozens of templates for men's/women's suits, vests, shirts, age-reducing tops etc.) |
+| **Marriage Registration Photo Outfit** | Marriage registration photo outfit switch template |
+| **ID Photo Simple Prompt** | One-click generate common ID photo prompts |
+| **ID Info** | ID card text information node |
+| **ID Card Generator** | ID card image generation/layout node |
 
 
-### 🧰 通用小工具
+### 🧰 General Utilities
 
-| 节点名称 | 说明 |
+| Node Name | Description |
 |---------|------|
-| **孤海万能滑条** | 通用整数/浮点滑条，动态范围 |
-| **孤海-浮点滑条 / 孤海-浮点滑条 0-2** | 浮点滑条（0–1 / 0–2） |
-| **布尔 孤海** | 布尔开关 |
-| **孤海-效果切换** | 多效果分支切换（N 选 1） |
-| **数学运算 孤海** | 加减乘除/混合数学运算/支持三元表达式 |
+| **Guhai Universal Slider** | General integer/floating point slider, dynamic range |
+| **Guhai-Floating Point Slider / Guhai-Floating Point Slider 0-2** | Floating point slider (0–1 / 0–2) |
+| **boolean Guhai** | Boolean switch |
+| **Guhai-Effect Switch** | Multi-effect branch switch (N choose 1) |
+| **Math Operations Guhai** | Add/subtract/multiply/divide/mixed math operations/supports ternary expression |
 
 ---
 
-## ✨ 特色能力速览
+## ✨ Feature Overview
 
-### 📁 文件夹批处理
-- 快速加载整个文件夹图片、自动索引、自动统计
-- 配合 **批处理进度条 🐋** 直观显示当前处理进度
-- 自动新建输出目录，跨平台路径斜杠自动修正
+### 📁 Folder Batch Processing
+- Quickly load all images in a folder, automatic indexing, automatic statistics
+- Works with **Batch Processing Progress Bar 🐋** to intuitively display current processing progress
+- Automatically creates output directory, automatically corrects path slashes across platforms
 
-### 💾 智能保存
-- 支持 **JPG 指定 DPI**（打印/证件照常用 300dpi）
-- 高级保存支持自定义压缩、元数据、命名规则
+### 💾 Smart Save
+- Supports **JPG specified DPI** (commonly 300dpi for printing/ID photos)
+- Advanced save supports custom compression, metadata, naming rules
 
-### 🎨 自动排版
-- **单尺寸 / 多尺寸混合 / 批量自动** 三种排版模式
-- 适配 A4/A5/6 寸等纸型，自动拼版到打印规格
-- 身份证自动扶正并排版到标准身份证模板
+### 🎨 Automatic Layout
+- Three layout modes: **Single Size / Multi-Size Mixed / Batch Automatic**
+- Adapts to paper sizes like A4/A5/6-inch, automatically layouts to print specifications
+- Automatic ID card straightening and layout onto standard ID card templates
 
-### 👤 人脸 & 证件照生产流
-- 人脸检测 → 面部对齐 → 证件照裁剪 → 服装/发型替换 → 自动排版一条龙
-- 内置女士西装/马甲/衬衫/减龄上衣、结婚登记照等 **几十套服装模板**（见 `image/ID_Photo/` 目录）
-- 人脸自动矫正 + 肤色差值 + 头顶遮罩扩展，保证换装/换发型自然
+### 👤 Face & ID Photo Production Workflow
+- Face detection → Facial alignment → ID photo cropping → Clothing/Hairstyle replacement → Automatic layout in one go
+- Built-in **dozens of clothing templates** including women's suits/vests/shirts/youthful tops, marriage registration photos, etc. (see `image/ID_Photo/` directory)
+- Automatic face correction + skin tone difference adjustment + top-of-head mask expansion to ensure natural clothing/hairstyle changes
 
-### 🎭 遮罩全家桶
-- 检测 → 分析 → 生长 → 模糊 → 对齐 → 裁剪 → 恢复 → 混合运算，覆盖绝大部分遮罩场景
-- 主体保护裁剪、保留遮罩区域抠背景、图像差异生成遮罩等进阶能力
+### 🎭 Mask Suite
+- Detection → Analysis → Growth → Blur → Alignment → crop → Restore → Mixed operations, covering most mask scenarios
+- Advanced capabilities such as subject protection cropping, background removal retaining masked areas, and image difference mask generation
 
-### 🌈 颜色 & 取色
-- 取色器、常用色板、颜色空间转换、主色提取，配色/色偏校正场景常用
+### 🌈 color & color_pick
+- Color picker, common palettes, color space conversion, primary color extraction; commonly used for color matching/color cast correction scenarios
 
-### 🖼️ 图像/视频对比
-- 支持滑动对比、自动双拼、左右双拼、上下双拼
-- 支持图像和视频预览、视频播放/暂停及进度控制
-- 双拼模式支持 Alt+滚轮缩放、Alt+左键框内平移，视频支持全屏对比
-- 批次输入可选择前 10 张图像分别对比
-- 自动调用输入文件进行预览，无需在 temp 目录新增文件
+### 🖼️ Image/Video Comparison
+- Supports sliding comparison, automatic dual-pane, left-right dual-pane, top-bottom dual-pane
+- Supports image and video preview, video play/pause and progress control
+- Dual-pane mode supports Alt+Scroll for zooming, Alt+Left Click for panning within the box; video supports fullscreen comparison
+- Batch input allows selecting the first 10 images for individual comparison
+- Automatically calls input files for preview, no need to add new files in the temp directory
 
 ---
 
-## ⚙️ 安装
+## ⚙️ Installation
 
-### 方法一：Git 克隆（推荐，便于后续更新）
+### Method 1: Git Clone (Recommended, facilitates future updates)
 
 ```bash
 cd ComfyUI/custom_nodes/
@@ -191,41 +191,41 @@ git clone https://github.com/goohai/Goohaitools-comfyui.git
 cd Goohaitools-comfyui
 pip install -r requirements.txt
 ```
-重启 ComfyUI 即可。
+Restart ComfyUI to apply.
 
 
-### 方法二：手动下载 
+### Method 2: Manual Download
 
-下载 Goohaitools-comfyui ZIP 包
-解压到 ComfyUI/custom_nodes/ 目录，确保目录名为 Goohaitools-comfyui
-进入该目录执行 pip install -r requirements.txt
-重启 ComfyUI
+Download Goohaitools-comfyui ZIP package
+Extract to ComfyUI/custom_nodes/ directory, ensure directory name is Goohaitools-comfyui
+Enter this directory and execute pip install -r requirements.txt
+Restart ComfyUI
 
-requirements.txt 主要依赖：
+requirements.txt Main dependencies:
 
-opencv-python / scipy / scikit-image / matplotlib：图像处理核心
-mediapipe>=0.10.20：人脸/关键点检测
-dlib-bin>=19.24.6：人脸 5 点关键点模型（仓库已内置 shape_predictor_5_face_landmarks.dat）
-若使用国内网络 pip 安装慢，requirements 已默认配置清华镜像源（-i https://pypi.tuna.tsinghua.edu.cn/simple）。
+opencv-python / scipy / scikit-image / matplotlib: core image processing
+mediapipe>=0.10.20: face/keypoint detection
+dlib-bin>=19.24.6: Face 5-point landmark model (repository already includes shape_predictor_5_face_landmarks.dat)
+If using domestic network pip installation is slow, requirements has default configured Tsinghua mirror source (-i https://pypi.tuna.tsinghua.edu.cn/simple).
 
-## 🔧 前端扩展组件 
+## 🔧 Frontend Extension Components
 
-本插件在 web/js/ 下提供多个前端 Widget 增强：
+This plugin provides multiple frontend Widget enhancements under web/js/:
 
-BOOLEAN.js 布尔开关组件
-GoohaiNote.js 节点备注/便签
-colorWidget.js 颜色取色器 Widget
-goohai_universal_slider.js 万能滑条前端交互
-gh_image_video_comparer.js 图像/视频对比预览
-id_photo_clothing.js / marry.js 证件照、结婚登记照服装选择前端组件
-启用后部分节点（取色器、万能滑条、服装切换等）会有更友好的交互 UI。
+BOOLEAN.js Boolean Switch Component
+GoohaiNote.js Node Notes/Notes
+colorWidget.js Color Picker Widget
+goohai_universal_slider.js Universal slider frontend interaction
+gh_image_video_comparer.js Image/Video comparison preview
+id_photo_clothing.js / marry.js ID photo, marriage registration photo clothing selection frontend component
+When enabled, some nodes (color picker, universal slider, clothing switch, etc.) will have a more user-friendly UI.
 
 
-## 📝 许可证 
+## 📝 License
 
-本项目采用开源协议发布，欢迎 Star、Fork、PR。
+This project is released under an open-source license. Star, Fork, and PR are welcome.
 
-💬 反馈 & 交流
-📺 B 站（视频教程 / 工作流演示）：孤海B
-🐛 GitHub Issues：提 Bug & 需求
-💡 如有问题、想要新增的功能或节点建议，欢迎在 GitHub 提 Issue 或 B 站私信；觉得好用的话，欢迎给仓库点个 Star ⭐。
+💬 Feedback & Communication
+📺 Bilibili (Video Tutorials / Workflow Demos): GuhaiB
+🐛 GitHub Issues: Report Bugs & Requests
+💡 If you have any questions, want to add new features or node suggestions, feel free to open an Issue on GitHub or send a private message on Bilibili; if you find it useful, please consider starring the repository ⭐.

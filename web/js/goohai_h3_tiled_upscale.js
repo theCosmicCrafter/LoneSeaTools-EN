@@ -1,7 +1,7 @@
 import { app } from "../../../scripts/app.js";
 import { api } from "../../../scripts/api.js";
 
-const UPSCALE_TYPE = "Minimax H3 图像高清修复 分块";
+const UPSCALE_TYPE = "minimax_h3_image_hd_repair_tiling";
 const INTERNAL_NODE_TYPES = new Set(["H3TiledEncodeGH", "H3TiledSampleGH", "H3TiledFinishGH"]);
 const upscaleNodes = new Set();
 const PROMPT_MIN_HEIGHT = 64;
@@ -16,7 +16,7 @@ function installModelConnectionMenus() {
         const input = options.slotTo;
         const slot = typeof input === "object" ? input
             : node.inputs?.[typeof input === "number" ? input : node.findInputSlot(input)];
-        const loader = { 模型: ["MODEL", "UNETLoader"], CLIP: ["CLIP", "CLIPLoader"], VAE: ["VAE", "VAELoader"] }[slot?.name];
+        const loader = { model: ["MODEL", "UNETLoader"], CLIP: ["CLIP", "CLIPLoader"], VAE: ["VAE", "VAELoader"] }[slot?.name];
         if (!loader) return original.apply(this, arguments);
         const [type, nodeType] = loader;
         const key = `COMBO,${type}`;
@@ -39,7 +39,7 @@ function patchPrimitiveNodeType(nodeType) {
     if (typeof createWidget !== "function") return;
     nodeType.prototype._createWidget = function (inputData, node, widgetName, recreating) {
         if ((node.comfyClass || node.type) === UPSCALE_TYPE &&
-            ["模型", "CLIP", "VAE"].includes(widgetName) &&
+            ["model", "CLIP", "VAE"].includes(widgetName) &&
             typeof inputData[0] === "string" && inputData[0].split(",").includes("COMBO")) {
             inputData = ["COMBO", inputData[1]];
         }
@@ -108,7 +108,7 @@ function setLoraWidgetVisible(widget, visible) {
 function syncLoraControls(node, body) {
     const state = node._ghUpscaleStatus;
     const count = Math.max(0, Math.min(2, Number(state.loraCount.value) || 0));
-    for (const [index, names] of [[1, ["LoRA", "LoRA强度"]], [2, ["LoRA2", "LoRA2强度"]]]) {
+    for (const [index, names] of [[1, ["LoRA", "lora_strength"]], [2, ["LoRA2", "lora2_strength"]]]) {
         for (const name of names) {
             const widget = node.widgets.find((item) => item.name === name);
             if (widget.hidden !== (count < index)) setLoraWidgetVisible(widget, count >= index);
@@ -116,7 +116,7 @@ function syncLoraControls(node, body) {
             if (row) row.style.display = count >= index ? "" : "none";
         }
     }
-    const countRow = body?.querySelector('[data-widget-name="LoRA数量"]');
+    const countRow = body?.querySelector('[data-widget-name="lora_count"]');
     if (countRow) countRow.style.display = "none";
     state.loraRoot.querySelector('[data-action="add"]').hidden = count === 2;
     state.loraRoot.querySelector('[data-action="remove"]').hidden = count === 0;
@@ -124,9 +124,9 @@ function syncLoraControls(node, body) {
 
 function installLoraControls(node) {
     const state = node._ghUpscaleStatus;
-    const addedNames = new Set(["LoRA2", "LoRA2强度", "LoRA数量"]);
+    const addedNames = new Set(["LoRA2", "lora2_strength", "lora_count"]);
     state.legacyWidgets = node.widgets.filter((item) => !addedNames.has(item.name) && item.serialize !== false && item.options?.serialize !== false);
-    state.loraCount = node.widgets.find((item) => item.name === "LoRA数量");
+    state.loraCount = node.widgets.find((item) => item.name === "lora_count");
     setLoraWidgetVisible(state.loraCount, false);
     const root = document.createElement("div");
     root.className = "gh-h3-canvas-pass-through";
@@ -146,9 +146,9 @@ function installLoraControls(node) {
         surfaces: { canvas: "shown", vueNode: "shown", panel: "never" },
     });
     controls.serialize = false;
-    const extras = ["LoRA2", "LoRA2强度"].map((name) => node.widgets.find((item) => item.name === name));
+    const extras = ["LoRA2", "lora2_strength"].map((name) => node.widgets.find((item) => item.name === name));
     for (const widget of [...extras, controls]) node.widgets.splice(node.widgets.indexOf(widget), 1);
-    node.widgets.splice(node.widgets.findIndex((item) => item.name === "LoRA强度") + 1, 0, ...extras, controls);
+    node.widgets.splice(node.widgets.findIndex((item) => item.name === "lora_strength") + 1, 0, ...extras, controls);
 }
 
 function resizeUpscalePrompt(node) {
@@ -166,7 +166,7 @@ function syncUpscaleLayout(node, body) {
     const image = node.imgs?.[node.imageIndex ?? 0] || node.imgs?.[0];
     const vueImage = body?.querySelector(".image-preview, img[data-testid='main-image'], img[alt]");
     const hasPreview = Boolean(image || vueImage || preview);
-    const promptRow = body?.querySelector('[data-widget-name="提示词"]');
+    const promptRow = body?.querySelector('[data-widget-name="prompt"]');
     if (promptRow) {
         promptRow.style.height = `${state.promptHeight}px`;
         promptRow.style.maxHeight = `${state.promptHeight}px`;
@@ -210,26 +210,26 @@ function syncUpscaleLayout(node, body) {
 
 function renderUpscaleStatus(root, status) {
     const plan = document.createElement("div");
-    plan.textContent = status.plan || "连接图像后显示分块信息";
+    plan.textContent = status.plan || "Show Chunk Info When Connected to Image";
     plan.title = plan.textContent;
     plan.style.cssText = "white-space:nowrap;overflow:hidden;text-overflow:ellipsis;";
     const line = document.createElement("div");
     line.style.whiteSpace = "nowrap";
-    if (status.batch_count > 1) line.append(`图像 ${status.batch}/${status.batch_count} | `);
+    if (status.batch_count > 1) line.append(`image ${status.batch}/${status.batch_count} | `);
     if (status.tile) {
         const count = document.createElement("span");
         count.textContent = `${status.tile}/${status.tile_count}`;
         count.style.color = "#78bf5f";
         line.append(count, " | ");
     }
-    if (status.phase === "修复完成") {
+    if (status.phase === "Repair Complete") {
         const done = document.createElement("span");
         done.textContent = "✔";
         done.style.color = "#78bf5f";
-        done.title = "修复完成";
+        done.title = "Repair Complete";
         line.append(done);
     } else {
-        line.append(status.phase || "待运行");
+        line.append(status.phase || "Pending Run");
         if (status.total > 0) {
             const percent = document.createElement("span");
             percent.textContent = ` ${Math.round(status.completed / status.total * 100)} %`;
@@ -245,7 +245,7 @@ function pinUpscaleStatus(node) {
     if (!state || state.disposed) return;
     const widgets = node.widgets;
     const index = widgets?.indexOf(state.widget);
-    const controlsEnd = widgets?.findIndex((item) => item.name === "释放模型");
+    const controlsEnd = widgets?.findIndex((item) => item.name === "release_model");
     const targetIndex = controlsEnd >= 0 ? controlsEnd + 1 - (index < controlsEnd ? 1 : 0) : index;
     if (index >= 0 && index !== targetIndex) {
         widgets.splice(index, 1);
@@ -306,11 +306,11 @@ function scheduleUpscalePlan(node) {
     state.planTimer = setTimeout(async () => {
         const size = upscaleSourceSize(node);
         if (!size) {
-            if (node.inputs?.[0]?.link == null || !state.status?.plan) setUpscaleStatus(node, { phase: "待运行" });
+            if (node.inputs?.[0]?.link == null || !state.status?.plan) setUpscaleStatus(node, { phase: "Pending Run" });
             return;
         }
-        const output = node.widgets.find((widget) => widget.name === "输出长边")?.value;
-        const tile = node.widgets.find((widget) => widget.name === "分块尺寸")?.value;
+        const output = node.widgets.find((widget) => widget.name === "output_long_edge")?.value;
+        const tile = node.widgets.find((widget) => widget.name === "tile_size")?.value;
         const key = `${node.inputs?.[0]?.link}:${size}:${output}:${tile}`;
         if (state.planKey === key) return;
         try {
@@ -320,9 +320,9 @@ function scheduleUpscalePlan(node) {
             });
             const data = await response.json();
             if (state.disposed || state.running || state.planVersion !== version) return;
-            if (!response.ok) throw new Error(data.error || "分块预估失败");
+            if (!response.ok) throw new Error(data.error || "Tile estimation failed");
             state.planKey = key;
-            setUpscaleStatus(node, { ...data, phase: "待运行" });
+            setUpscaleStatus(node, { ...data, phase: "Pending Run" });
         } catch (error) {
             if (!state.disposed && !state.running && state.planVersion === version) {
                 state.planKey = null;
@@ -336,8 +336,8 @@ function installUpscaleStatus(node) {
     if (node._ghUpscaleStatus) return;
     const seedControl = node.widgets.find((item) => item.name === "control_after_generate");
     if (seedControl) {
-        seedControl.name = "生成后控制";
-        seedControl.label = "生成后控制";
+        seedControl.name = "Post-Generation Control";
+        seedControl.label = "Post-Generation Control";
     }
     const root = document.createElement("div");
     root.className = "gh-h3-canvas-pass-through";
@@ -349,7 +349,7 @@ function installUpscaleStatus(node) {
         surfaces: { canvas: "shown", vueNode: "never", panel: "never" },
     });
     widget.serialize = false;
-    const prompt = node.widgets.find((item) => item.name === "提示词");
+    const prompt = node.widgets.find((item) => item.name === "prompt");
     prompt.options.getMinHeight = () => PROMPT_MIN_HEIGHT;
     prompt.options.getMaxHeight = () => node._ghUpscaleStatus.promptHeight;
     node._ghUpscaleStatus = {
@@ -360,7 +360,7 @@ function installUpscaleStatus(node) {
     };
     installLoraControls(node);
     upscaleNodes.add(node);
-    for (const name of ["输出长边", "分块尺寸"]) {
+    for (const name of ["output_long_edge", "tile_size"]) {
         const slider = node.widgets.find((item) => item.name === name);
         const callback = slider.callback;
         slider.callback = function () {
@@ -369,7 +369,7 @@ function installUpscaleStatus(node) {
             return result;
         };
     }
-    setUpscaleStatus(node, { phase: "待运行" });
+    setUpscaleStatus(node, { phase: "Pending Run" });
     scheduleUpscalePlan(node);
 }
 
@@ -438,15 +438,15 @@ app.registerExtension({
             for (const node of upscaleNodes) {
                 if (String(node.id) !== String(detail.node_id)) continue;
                 const state = node._ghUpscaleStatus;
-                state.running = detail.phase !== "修复完成";
+                state.running = detail.phase !== "Repair Complete";
                 state.planVersion++;
                 clearTimeout(state.planTimer);
                 state.planKey = null;
                 state.sourceLink = node.inputs?.[0]?.link;
                 state.sourceSize = [detail.source_width, detail.source_height];
                 if (!state.running) {
-                    const output = node.widgets.find((widget) => widget.name === "输出长边")?.value;
-                    const tile = node.widgets.find((widget) => widget.name === "分块尺寸")?.value;
+                    const output = node.widgets.find((widget) => widget.name === "output_long_edge")?.value;
+                    const tile = node.widgets.find((widget) => widget.name === "tile_size")?.value;
                     state.planKey = `${state.sourceLink}:${state.sourceSize}:${output}:${tile}`;
                 }
                 setUpscaleStatus(node, detail);
@@ -457,7 +457,7 @@ app.registerExtension({
                 for (const node of upscaleNodes) {
                     if (!node._ghUpscaleStatus.running) continue;
                     node._ghUpscaleStatus.running = false;
-                    setUpscaleStatus(node, { ...node._ghUpscaleStatus.status, phase: event === "execution_error" ? "运行失败" : "已中断", total: 0 });
+                    setUpscaleStatus(node, { ...node._ghUpscaleStatus.status, phase: event === "execution_error" ? "Run Failed" : "Interrupted", total: 0 });
                 }
             });
         }
@@ -553,8 +553,8 @@ app.registerExtension({
                     const values = arguments[0]?.widgets_values;
                     if (values?.length === state.legacyWidgets.length) {
                         state.legacyWidgets.forEach((widget, index) => { widget.value = values[index]; });
-                        this.widgets.find((widget) => widget.name === "LoRA2").value = "无";
-                        this.widgets.find((widget) => widget.name === "LoRA2强度").value = 1;
+                        this.widgets.find((widget) => widget.name === "LoRA2").value = "none";
+                        this.widgets.find((widget) => widget.name === "lora2_strength").value = 1;
                         state.loraCount.value = 1;
                     }
                     state.promptHeight = Math.max(PROMPT_MIN_HEIGHT, Number(this.properties.gh_h3_prompt_height) || 96);
@@ -595,8 +595,8 @@ app.registerExtension({
                 clearTimeout(state.planTimer);
                 state.sourceLink = this.inputs?.[0]?.link;
                 state.sourceSize = [status.source_width, status.source_height];
-                const output = this.widgets.find((widget) => widget.name === "输出长边")?.value;
-                const tile = this.widgets.find((widget) => widget.name === "分块尺寸")?.value;
+                const output = this.widgets.find((widget) => widget.name === "output_long_edge")?.value;
+                const tile = this.widgets.find((widget) => widget.name === "tile_size")?.value;
                 state.planKey = `${state.sourceLink}:${state.sourceSize}:${output}:${tile}`;
                 setUpscaleStatus(this, status);
             }

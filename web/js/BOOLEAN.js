@@ -23,7 +23,7 @@ const GOOHAI_NODE_HEIGHT = 100;
 })();
 
 /* ═══════════════════════════════════════════════════════════
- *  布尔开关  —  替换 "布尔 孤海" 节点原生 checkbox
+ *  Boolean Switch  —  Replaces the native checkbox of "Boolean Goohai" node
  * ═══════════════════════════════════════════════════════════ */
 
 app.registerExtension({
@@ -40,13 +40,13 @@ app.registerExtension({
             nodeType?.comfyClass,
             nodeType?.type,
         ].filter(Boolean).map((value) => String(value).replace(/\s+/g, "").toLowerCase());
-        if (!names.includes("布尔孤海")) return;
+        if (!names.includes("booleangoohai")) return;
 
         const origOnCreated = nodeType.prototype.onNodeCreated;
         nodeType.prototype.onNodeCreated = function () {
             origOnCreated?.apply(this, arguments);
 
-            /* ── 设置默认节点颜色（仅首次创建时） ── */
+            /* ── Set default node color (only on first creation) ── */
             this.color = "#4F4047";
             this.bgcolor = "#493C42";  
             buildCustomSwitch(this);
@@ -62,14 +62,14 @@ app.registerExtension({
 
 
 /* ────────────────────────────────────────────────────────────
- *  构建 Legacy / Nodes 2.0 共用的 DOM 开关
+ *  Build DOM switch shared by Legacy / Nodes 2.0
  * ──────────────────────────────────────────────────────────── */
 function buildCustomSwitch(node) {
-    const boolWidget = node.widgets?.find((w) => w.name === "开关");
+    const boolWidget = node.widgets?.find((w) => w.name === "switch");
     if (!boolWidget) return;
 
     let isOn = !!boolWidget.value;
-    let labelText = (node.properties && node.properties.guhai_label) || "开关";
+    let labelText = (node.properties && node.properties.guhai_label) || "switch";
     let domWidget = null;
     let domLabel = null;
     let domToggle = null;
@@ -144,7 +144,7 @@ function buildCustomSwitch(node) {
             input.select();
             const finish = () => {
                 if (!input.isConnected) return;
-                labelText = input.value.trim() || "开关";
+                labelText = input.value.trim() || "switch";
                 node.properties = node.properties || {};
                 node.properties.guhai_label = labelText;
                 input.replaceWith(domLabel);
@@ -194,10 +194,10 @@ function buildCustomSwitch(node) {
         node.size[1] = GOOHAI_NODE_HEIGHT;
     }
 
-    /* ── 工作流加载后同步 UI ── */
+    /* ── Sync UI after workflow load ── */
     node._guhaiSyncUI = () => {
         setBoolValue(boolWidget.value, false);
-        labelText = (node.properties && node.properties.guhai_label) || "开关";
+        labelText = (node.properties && node.properties.guhai_label) || "switch";
         redraw();
         syncDom();
     };

@@ -10,8 +10,8 @@ except ImportError:
     _HAS_SERVER = False
 
 
-class IDPhotoClothingSelector_孤海:
-    """证件照服装发型选择节点"""
+class idphoto_clothing_selector_gu_hai:
+    """ID Photo Clothing and Hairstyle Selection Node"""
 
     _templates_data = {}
     _categories = []
@@ -20,7 +20,7 @@ class IDPhotoClothingSelector_孤海:
 
     @classmethod
     def _scan_templates(cls):
-        """扫描 image/ID_Photo 下的所有子文件夹和模板图片，从JSON加载提示词"""
+        """Scan all subfolders and template images under image/ID_Photo, load prompts from JSON"""
         if cls._initialized:
             return
 
@@ -32,7 +32,7 @@ class IDPhotoClothingSelector_孤海:
         prompt_map = {}
         file_index = {}  # {category: {stem_lower: actual_filename}}
 
-        # 加载提示词数据
+        # Load prompt data
         data_json = image_dir / "id_photo_data.json"
         if data_json.exists():
             try:
@@ -56,10 +56,10 @@ class IDPhotoClothingSelector_孤海:
                             filename = img_file.name
                             ext = img_file.suffix
                             
-                            # 建立短标题索引，用于旧文件名兼容
+                            # Build short title index for old filename compatibility
                             cat_index[stem.lower()] = filename
                             
-                            # 从JSON映射获取提示词，兼容旧版从文件名解析
+                            # Get prompt from JSON mapping, compatible with old version parsing from filename
                             if stem in cat_prompts:
                                 prompt = cat_prompts[stem]
                                 title = stem
@@ -81,7 +81,7 @@ class IDPhotoClothingSelector_孤海:
                     file_index[d.name] = cat_index
 
         if not categories:
-            categories = ["无数据"]
+            categories = ["No data"]
 
         cls._categories = categories
         cls._templates_data = templates
@@ -95,8 +95,8 @@ class IDPhotoClothingSelector_孤海:
 
         return {
             "required": {
-                "风格类型": (cats,),
-                "提示词输出": ("STRING", {"default": "", "multiline": True}),
+                "style_type": (cats,),
+                "prompt_output": ("STRING", {"default": "", "multiline": True}),
             },
             "hidden": {
                 "unique_id": "UNIQUE_ID",
@@ -104,18 +104,18 @@ class IDPhotoClothingSelector_孤海:
         }
 
     RETURN_TYPES = ("STRING",)
-    RETURN_NAMES = ("提示词",)
+    RETURN_NAMES = ("Prompt",)
     FUNCTION = "execute"
-    CATEGORY = "💧孤海工具箱/证件照"
+    CATEGORY = "💧 Goohai Toolbox/ID Photo"
 
-    def execute(self, 风格类型, 提示词输出="", unique_id=None):
-        return (提示词输出,)
+    def execute(self, style_type, prompt_output="", unique_id=None):
+        return (prompt_output,)
 
 
-# ============ API 路由 ============
+# ============ API Routes ============
 
 def _resolve_image(img_dir, category, filename, file_index):
-    """兼容旧长文件名：旧文件名格式为「短标题-提示词.扩展名」，自动解析短标题匹配新文件"""
+    """Compatible with old long filenames: old format is 'ShortTitle-Prompt.Extension', auto-parses short title to match new file."""
     img_path = img_dir / filename
     if img_path.is_file():
         return img_path
@@ -123,7 +123,7 @@ def _resolve_image(img_dir, category, filename, file_index):
     cat_idx = file_index.get(category, {})
     stem = Path(filename).stem
     
-    # 旧格式：短标题-提示词
+    # Old format: short title - prompt
     if "-" in stem:
         short_title = stem.split("-", 1)[0].strip()
         target = cat_idx.get(short_title.lower())
@@ -138,35 +138,35 @@ def _resolve_image(img_dir, category, filename, file_index):
 if _HAS_SERVER:
     @PromptServer.instance.routes.get("/goohai/id_photo_templates")
     async def _api_get_templates(request):
-        """返回所有分类及模板元数据（JSON）"""
-        IDPhotoClothingSelector_孤海._scan_templates()
+        """Return All Classifications and Template Metadata (JSON)"""
+        idphoto_clothing_selector_gu_hai._scan_templates()
         return web.json_response({
-            "categories": IDPhotoClothingSelector_孤海._categories,
-            "templates": IDPhotoClothingSelector_孤海._templates_data,
+            "categories": idphoto_clothing_selector_gu_hai._categories,
+            "templates": idphoto_clothing_selector_gu_hai._templates_data,
         })
 
     @PromptServer.instance.routes.get("/goohai/id_photo_image/{category}/{filename}")
     async def _api_serve_image(request):
-        """按分类和文件名返回模板图片，兼容旧长文件名"""
+        """Return template images by category and filename, compatible with old long filenames"""
         from urllib.parse import unquote
         category = unquote(request.match_info["category"])
         filename = unquote(request.match_info["filename"])
         node_dir = Path(__file__).parent.parent
         img_dir = node_dir / "image" / "ID_Photo" / category
         
-        img_path = _resolve_image(img_dir, category, filename, IDPhotoClothingSelector_孤海._file_index)
+        img_path = _resolve_image(img_dir, category, filename, idphoto_clothing_selector_gu_hai._file_index)
         
         if img_path and img_path.is_file():
             return web.FileResponse(img_path)
         return web.Response(status=404, text="Not found")
 
 
-# ============ 节点注册映射 ============
+# ============ Node Registration Mapping ============
 
 NODE_CLASS_MAPPINGS = {
-    "IDPhotoClothingSelector_孤海": IDPhotoClothingSelector_孤海,
+    "IDPhotoClothingSelector_孤海": idphoto_clothing_selector_gu_hai,
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "IDPhotoClothingSelector_孤海": "证件照服装发型_孤海",
+    "IDPhotoClothingSelector_孤海": "ID Photo Clothing and Hairstyle_Goohai",
 }

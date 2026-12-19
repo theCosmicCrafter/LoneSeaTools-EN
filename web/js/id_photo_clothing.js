@@ -1,9 +1,9 @@
 // custom_nodes/GoohaiTools-comfyui/web/js/id_photo_clothing.js
-// 证件照服装选择_孤海 —— 前端 UI 扩展
+// ID Photo Clothing Selection_Guohai —— Frontend UI expand
 
 import { app } from "../../../scripts/app.js";
 
-const NODE_NAME = "IDPhotoClothingSelector_孤海";
+const NODE_NAME = "idphoto_clothing_selector_gu_hai";
 const THUMB_W = 128;
 const THUMB_H = 180;
 const GAP = 5;
@@ -26,13 +26,13 @@ async function loadTemplateData() {
         const resp = await fetch("/goohai/id_photo_templates");
         _dataCache = await resp.json();
     } catch (e) {
-        console.error("[GoohaiTools] 加载模板数据失败:", e);
+        console.error("[GoohaiTools] Failed to load template data:", e);
         _dataCache = { categories: [], templates: {} };
     }
     return _dataCache;
 }
 
-// ==================== UI 辅助元素 ====================
+// ==================== UI Auxiliary Elements ====================
 
 function createCheckmark() {
     const el = document.createElement("div");
@@ -51,7 +51,7 @@ function createCheckmark() {
 
 function createSelectedBadge() {
     const el = document.createElement("div");
-    el.textContent = "已选";
+    el.textContent = "Selected";
     Object.assign(el.style, {
         position: "absolute", top: "4px", left: "4px",
         padding: "2px 6px",
@@ -78,7 +78,7 @@ function createImageFallback(parent, title, width, height, borderRadius) {
     parent.appendChild(fb);
 }
 
-// ==================== 注册扩展 ====================
+// ==================== Register Extension ====================
 
 app.registerExtension({
     name: "goohai.id_photo_clothing",
@@ -101,7 +101,7 @@ app.registerExtension({
             const allTemplates = data.templates;
             const allCategories = data.categories;
 
-            // ========== 状态变量 ==========
+            // ========== State Variables ==========
             const defaultCat = allCategories[0] || "";
             let currentCategory = defaultCat;
             let searchQuery = "";
@@ -112,14 +112,14 @@ app.registerExtension({
             let _lastSyncedValue = "";
             let _lastAppliedMaxH = 0;
 
-            // ========== 提示词输出 widget ==========
-            const promptWidget = node.widgets?.find(w => w.name === "提示词输出");
+            // ========== prompt_output widget ==========
+            const promptWidget = node.widgets?.find(w => w.name === "prompt_output");
             if (promptWidget) {
                 _lastSyncedValue = promptWidget.value || "";
             }
 
-            // ========== 挂接「风格类型」下拉回调 ==========
-            const catWidget = node.widgets?.find(w => w.name === "风格类型");
+            // ========== Hook 'style_type' dropdown callback ==========
+            const catWidget = node.widgets?.find(w => w.name === "style_type");
             if (catWidget) {
                 const origCb = catWidget.callback;
                 catWidget.callback = function (v) {
@@ -133,7 +133,7 @@ app.registerExtension({
                 };
             }
 
-            // ========== 辅助函数 ==========
+            // ========== Helper Functions ==========
 
             function syncPrompt() {
                 if (promptWidget) {
@@ -223,7 +223,7 @@ app.registerExtension({
 
                 list.push(sel
                     ? { _kind: "first_preview", ...sel, _isSel: false, _isFirst: true }
-                    : { _kind: "none", title: "无", prompt: "", _isSel: false, _isFirst: true }
+                    : { _kind: "none", title: "none", prompt: "", _isSel: false, _isFirst: true }
                 );
 
                 for (const tpl of pool) {
@@ -236,7 +236,7 @@ app.registerExtension({
                 return { items: list, poolCount: pool.length };
             }
 
-            // ==================== DOM 构建 ====================
+            // ==================== DOM Construction ====================
 
             const container = document.createElement("div");
             Object.assign(container.style, {
@@ -246,7 +246,7 @@ app.registerExtension({
                 padding: "0px 4px 4px 4px",
             });
 
-            // ========== 顶部横排区域：预览框(左) + 提示词/搜索(右) ==========
+            // ========== Top Horizontal Area: Preview Box (left) + Prompt/Search (right) ==========
 
             const topRow = document.createElement("div");
             Object.assign(topRow.style, {
@@ -258,7 +258,7 @@ app.registerExtension({
                 marginBottom: "6px",
             });
 
-            // ---- 左侧预览框 ----
+            // ---- Left Preview Box ----
             const previewBox = document.createElement("div");
             Object.assign(previewBox.style, {
                 width: `${THUMB_W}px`,
@@ -283,7 +283,7 @@ app.registerExtension({
             previewBox.addEventListener("click", () => deselectAll());
             topRow.appendChild(previewBox);
 
-            // ---- 右侧列：提示词框 + 搜索框 ----
+            // ---- Right Column: Prompt Box + Search Box ----
             const rightCol = document.createElement("div");
             Object.assign(rightCol.style, {
                 display: "flex",
@@ -295,9 +295,9 @@ app.registerExtension({
                 overflow: "hidden",
             });
 
-            // ---- 提示词文本框 ----
+            // ---- Prompt Text Box ----
             const promptArea = document.createElement("textarea");
-            promptArea.placeholder = "服装/发型提示词：选择模板后自动填入，也可随时手动编辑...";
+            promptArea.placeholder = "Clothing/hair prompt: Automatically filled after selecting a template, can also be edited manually...";
             Object.assign(promptArea.style, {
                 width: "100%",
                 height: `${PROMPT_TEXTAREA_H}px`,
@@ -341,7 +341,7 @@ app.registerExtension({
             });
             rightCol.appendChild(promptArea);
 
-            // ---- 搜索框 ----
+            // ---- Search Box ----
             const searchWrapper = document.createElement("div");
             Object.assign(searchWrapper.style, {
                 position: "relative",
@@ -363,7 +363,7 @@ app.registerExtension({
 
             const searchInput = document.createElement("input");
             searchInput.type = "text";
-            searchInput.placeholder = "搜索模板（多个关键词用任意符号隔开，如：西装 领带 男...）";
+            searchInput.placeholder = "Search templates (separate multiple keywords with any symbol, e.g.: suit tie man...)";
             Object.assign(searchInput.style, {
                 width: "100%",
                 padding: "5px 26px 5px 28px",
@@ -425,7 +425,7 @@ app.registerExtension({
             topRow.appendChild(rightCol);
             container.appendChild(topRow);
 
-            // ---- 画廊网格 ----
+            // ---- Gallery Grid ----
             const gallery = document.createElement("div");
             gallery.className = "goohai-clothing-gallery";
             Object.assign(gallery.style, {
@@ -451,7 +451,7 @@ app.registerExtension({
             `;
             container.appendChild(scrollStyle);
 
-            // ==================== 渲染左侧预览框 ====================
+            // ==================== Render Left Preview Box ====================
 
             function renderPreviewBox(firstItem) {
                 previewBox.innerHTML = "";
@@ -465,7 +465,7 @@ app.registerExtension({
                         background: "#2d2d2d", color: "#888", fontSize: "16px",
                         borderRadius: innerRadius,
                     });
-                    placeholder.textContent = "无";
+                    placeholder.textContent = "none";
                     previewBox.appendChild(placeholder);
                     previewBox.appendChild(createSelectedBadge());
                 } else {
@@ -487,7 +487,7 @@ app.registerExtension({
                 previewBox.title = firstItem.prompt || firstItem.title || "";
             }
 
-            // ==================== 渲染画廊 ====================
+            // ==================== Render Gallery ====================
 
             function renderGallery() {
                 gallery.innerHTML = "";
@@ -580,12 +580,12 @@ app.registerExtension({
                         gridColumn: "1 / -1", textAlign: "center",
                         color: "#666", padding: "16px", fontSize: "12px",
                     });
-                    noResult.textContent = "未找到匹配的模板";
+                    noResult.textContent = "No matching template found";
                     gallery.appendChild(noResult);
                 }
             }
 
-            // ==================== 添加 DOM Widget ====================
+            // ==================== Add DOM Widget ====================
 
             const galleryWidget = node.addDOMWidget("clothing_gallery", "div", container, {
                 serialize: false,
@@ -607,7 +607,7 @@ app.registerExtension({
                 }
             }
 
-            // ==================== 画廊高度自适应 ====================
+            // ==================== Gallery Height Auto-adaptation ====================
 
             function getLayoutMetrics() {
                 const TITLE_H = (typeof LiteGraph !== 'undefined' && LiteGraph.NODE_TITLE_HEIGHT) || 30;
@@ -646,7 +646,7 @@ app.registerExtension({
                 updateGalleryHeight();
             }, 200);
 
-            // ==================== 同步外部值变化 ====================
+            // ==================== Sync External Value Changes ====================
 
             const _syncPollId = setInterval(() => {
                 if (!node.graph) { clearInterval(_syncPollId); return; }
@@ -659,7 +659,7 @@ app.registerExtension({
                 }
             }, 300);
 
-            // ==================== 节点移除时清理定时器 ====================
+            // ==================== Clean up timers when nodes are removed ====================
 
             const origOnRemoved = node.onRemoved;
             node.onRemoved = function () {
@@ -668,7 +668,7 @@ app.registerExtension({
                 origOnRemoved?.apply(this, arguments);
             };
 
-            // ==================== 状态恢复 ====================
+            // ==================== State Restoration ====================
 
             function tryLegacyRestore() {
                 const saved = promptWidget?.value || "";
@@ -696,13 +696,13 @@ app.registerExtension({
                 const state = node.properties?._goohai_sel;
                 if (!state) return tryLegacyRestore();
 
-                // 恢复当前浏览分类
+                // Restore current browsing category
                 if (state.curCat && allCategories.includes(state.curCat)) {
                     currentCategory = state.curCat;
                     if (catWidget) catWidget.value = currentCategory;
                 }
 
-                // 无选择状态
+                // No selection state
                 if (state._none) {
                     selectedCategory = "";
                     selectedFilename = "";
@@ -712,7 +712,7 @@ app.registerExtension({
                     return true;
                 }
 
-                // 恢复模板选择
+                // Restore template selection
                 if (state.cat && state.file) {
                     const tpl = findTemplate(state.cat, state.file);
                     if (tpl) {
@@ -728,7 +728,7 @@ app.registerExtension({
                 return tryLegacyRestore();
             }
 
-            // ==================== 初始渲染 ====================
+            // ==================== Initial Rendering ====================
 
             if (!restoreState()) {
                 const defaultList = allTemplates[defaultCat] || [];
@@ -744,7 +744,7 @@ app.registerExtension({
 
             renderGallery();
 
-            // 首次打开时固定节点大小
+            // Fix node size on first open
             setTimeout(() => {
                 const { TITLE_H, SLOT_H } = getLayoutMetrics();
                 const defaultGalleryH = 3 * THUMB_H + 2 * GAP;

@@ -12,41 +12,41 @@ class SlashConverter:
         }
     
     RETURN_TYPES = ("STRING",)
-    RETURN_NAMES = ("路径",)
+    RETURN_NAMES = ("Path",)
     FUNCTION = "convert_slash"
-    CATEGORY = "💧孤海工具箱/文件"
+    CATEGORY = "💧 Goohai Toolbox/File"
 
     def convert_slash(self, folder_path):
-        # 空路径直接返回
+        # Return directly for empty path
         if not folder_path:
             return (folder_path,)
         
-        # 检查路径是否包含任何斜杠
+        # Check if path contains any slashes
         has_slash = '/' in folder_path
         has_backslash = '\\' in folder_path
         
-        # 无斜杠则原样返回
+        # Return as-is if no slash
         if not (has_slash or has_backslash):
             return (folder_path,)
         
-        # 获取操作系统类型
+        # Get operating system type
         os_name = system().lower()
         
-        # 根据系统类型处理路径
-        if 'win' in os_name:  # Windows系统
-            # 替换正斜杠为反斜杠
+        # Handle paths based on system type
+        if 'win' in os_name:  # Windows system
+            # Replace forward slash with backslash
             converted_path = folder_path.replace('/', '\\')
-            # 处理可能的双反斜杠情况
+            # Handle possible double backslash case
             converted_path = converted_path.replace('\\\\', '\\')
-        else:  # Linux/Mac系统
-            # 替换反斜杠为正斜杠
+        else:  # Linux/Mac system
+            # Replace backslash with forward slash
             converted_path = folder_path.replace('\\', '/')
-            # 处理可能的双斜杠情况
+            # Handle possible double slash case
             converted_path = converted_path.replace('//', '/')
         
         return (converted_path,)
 
-# 节点描述
+# Node description
 NODE_CLASS_MAPPINGS = {"SlashConverter": SlashConverter}
-NODE_DISPLAY_NAME_MAPPINGS = {"SlashConverter": "孤海-自动切换正反斜杠"}
+NODE_DISPLAY_NAME_MAPPINGS = {"SlashConverter": "Goohai - Auto Switch Forward/Backward Slash"}
 

@@ -86,201 +86,201 @@ def perspective_transform(image, mask, target_width, target_height):
     return warped_rgba
 
 def apply_auto_contrast(image_pil, intensity):
-    """应用自动对比度调整"""
+    """Apply Auto Contrast Adjustment"""
     if intensity == 0:
         return image_pil
     
-    # 计算调整因子 (0-1)
+    # Calculate the adjustment factor (0-1)
     factor = intensity / 100.0
     
-    # 自动对比度
+    # Auto contrast
     auto_img = ImageOps.autocontrast(image_pil)
     
-    # 根据强度混合原图和调整后的图像
+    # Blend original and adjusted images based on intensity
     return Image.blend(image_pil, auto_img, factor)
 
 def apply_auto_tone(image_pil, intensity):
-    """应用自动色调调整（白平衡）"""
+    """Apply Auto Tone Adjustment (White Balance)"""
     if intensity == 0:
         return image_pil
     
-    # 计算调整因子 (0-1)
+    # Calculate the adjustment factor (0-1)
     factor = intensity / 100.0
     
-    # 转换为RGB数组
+    # Convert to RGB array
     img_arr = np.array(image_pil).astype(np.float32)
     
-    # 灰度世界算法白平衡
+    # Gray world algorithm white balance
     avg_b = np.mean(img_arr[:, :, 0])
     avg_g = np.mean(img_arr[:, :, 1])
     avg_r = np.mean(img_arr[:, :, 2])
     avg_gray = (avg_b + avg_g + avg_r) / 3.0
     
-    # 计算增益并限制范围 (0.7-1.3)
+    # Calculate the gain and limit the range (0.7-1.3)
     gain_b = np.clip(avg_gray / (avg_b + 1e-6), 0.7, 1.3)
     gain_g = np.clip(avg_gray / (avg_g + 1e-6), 0.7, 1.3)
     gain_r = np.clip(avg_gray / (avg_r + 1e-6), 0.7, 1.3)
     
-    # 应用白平衡
+    # Apply white balance
     img_arr[:, :, 0] = np.clip(img_arr[:, :, 0] * gain_b, 0, 255)
     img_arr[:, :, 1] = np.clip(img_arr[:, :, 1] * gain_g, 0, 255)
     img_arr[:, :, 2] = np.clip(img_arr[:, :, 2] * gain_r, 0, 255)
     
-    # 创建调整后的图像
+    # Create the adjusted image
     adjusted_img = Image.fromarray(img_arr.astype(np.uint8))
     
-    # 根据强度混合原图和调整后的图像
+    # Blend original and adjusted images based on intensity
     return Image.blend(image_pil, adjusted_img, factor)
 
 def preprocess_image(image_tensor, contrast_intensity, tone_intensity):
-    """预处理图像：应用自动对比度和色调调整"""
-    # 将Tensor转换为PIL图像
+    """Preprocess Image: Apply Auto Contrast and Tone Adjustment"""
+    # Convert Tensor to PIL image
     img_np = (image_tensor.squeeze(0).numpy() * 255).astype(np.uint8)
     image_pil = Image.fromarray(img_np)
     
-    # 应用自动对比度调整
+    # Apply automatic contrast adjustment
     if contrast_intensity > 0:
         image_pil = apply_auto_contrast(image_pil, contrast_intensity)
     
-    # 应用自动色调调整
+    # Apply automatic tone adjustment
     if tone_intensity > 0:
         image_pil = apply_auto_tone(image_pil, tone_intensity)
     
-    # 转换回Tensor
+    # Convert back to Tensor
     img_np = np.array(image_pil).astype(np.float32) / 255.0
     return torch.from_numpy(img_np).unsqueeze(0)
 
 def apply_watermark(canvas, text, font_path, font_size, color, opacity, spacing, angle):
-    """在整个画布上添加水印"""
+    """Add watermark across entire canvas"""
     if not text or font_size <= 0 or opacity <= 0:
         return canvas
     
-    # 尝试加载字体
+    # Attempt to load font
     try:
-        if font_path == "默认字体":
+        if font_path == "default_font":
             font = ImageFont.load_default()
         else:
-            # 获取当前脚本所在目录的上级目录
+            # Get parent directory of the current script's directory
             script_dir = os.path.dirname(os.path.abspath(__file__))
             parent_dir = os.path.dirname(script_dir)
             font_path = os.path.join(parent_dir, "fonts", font_path)
 
             font = ImageFont.truetype(font_path, font_size)
     except Exception as e:
-        print(f"加载字体失败: {e}, 使用默认字体")
+        print(f"Failed to load font: {e}, using default font")
         font = ImageFont.load_default()
     
-    # 创建水印层
+    # Create watermark layer
     watermark = Image.new('RGBA', canvas.size, (0, 0, 0, 0))
     draw = ImageDraw.Draw(watermark)
     
-    # 使用textbbox替代弃用的textsize方法
+    # Use textbbox instead of deprecated textsize method
     bbox = draw.textbbox((0, 0), text, font=font)
     text_width = bbox[2] - bbox[0]
     text_height = bbox[3] - bbox[1]
     
-    # 计算水印单元尺寸（包括间距）
+    # Calculate the watermark unit size (including spacing)
     unit_width = text_width + spacing
     unit_height = text_height + spacing
     
-    # 创建水印单元
+    # Create watermark unit
     unit = Image.new('RGBA', (unit_width, unit_height), (0, 0, 0, 0))
     unit_draw = ImageDraw.Draw(unit)
     
-    # 绘制水印文本
+    # Draw watermark text
     unit_draw.text((0, 0), text, font=font, fill=color + (int(opacity * 2.55),))
     
-    # 旋转水印单元
+    # Rotate watermark unit
     unit = unit.rotate(angle, expand=True, resample=Image.BICUBIC)
     
-    # 获取旋转后的单元尺寸
+    # Get rotated cell dimensions
     unit_width, unit_height = unit.size
     
-    # 计算需要的水印单元数量
+    # Calculate the number of watermark units needed
     cols = int(canvas.width / unit_width) + 2
     rows = int(canvas.height / unit_height) + 2
     
-    # 创建平铺水印
+    # Create tiled watermark
     tile_width = cols * unit_width
     tile_height = rows * unit_height
     tile = Image.new('RGBA', (tile_width, tile_height), (0, 0, 0, 0))
     
-    # 平铺水印单元
+    # Tiled watermark unit
     for y in range(rows):
         for x in range(cols):
             tile.paste(unit, (x * unit_width, y * unit_height), unit)
     
-    # 裁剪到画布大小
+    # Crop to canvas size
     tile = tile.crop((0, 0, canvas.width, canvas.height))
     
-    # 合并水印和原图
+    # Merge watermark and original image
     canvas_rgba = canvas.convert('RGBA')
     result = Image.alpha_composite(canvas_rgba, tile)
     return result.convert('RGB')
 
 def get_font_list():
-    """获取fonts目录下的字体文件列表"""
+    """Get font list from fonts dir"""
     script_dir = os.path.dirname(os.path.abspath(__file__))
     parent_dir = os.path.dirname(script_dir)
     fonts_dir = os.path.join(parent_dir, "fonts")
     
     if not os.path.exists(fonts_dir):
-        return ["默认字体"]
+        return ["default_font"]
     
     font_files = []
     for ext in ["*.ttf", "*.otf", "*.ttc", "*.TTF", "*.OTF", "*.TTC"]:
         font_files.extend(glob.glob(os.path.join(fonts_dir, ext)))
     
-    # 只获取文件名
+    # Get only the filename
     font_names = [os.path.basename(f) for f in font_files]
-    font_names.insert(0, "默认字体")
+    font_names.insert(0, "default_font")
     return font_names
 
 def hex_to_rgb(hex_color):
-    """将十六进制颜色代码转换为RGB元组"""
+    """Convert hex color code to RGB tuple"""
     hex_color = hex_color.lstrip('#')
     if len(hex_color) == 6:
         r = int(hex_color[0:2], 16)
         g = int(hex_color[2:4], 16)
         b = int(hex_color[4:6], 16)
-        return (r, g, b, 255)  # 返回RGBA元组，alpha固定为255
+        return (r, g, b, 255)  # Return RGBA tuple, alpha fixed at 255
     elif len(hex_color) == 3:
         r = int(hex_color[0]*2, 16)
         g = int(hex_color[1]*2, 16)
         b = int(hex_color[2]*2, 16)
         return (r, g, b, 255)
     else:
-        # 格式错误时返回白色
+        # Return white if format error
         return (255, 255, 255, 255)
 
 class IDCardCorrectionAndComposition:
     @classmethod
     def INPUT_TYPES(cls):
-        # 获取可用字体列表
+        # Get available font list
         font_list = get_font_list()
         
         return {
             "required": {
                 "front_image": ("IMAGE",),
                 "front_mask": ("MASK",),
-                "画布宽_cm": ("FLOAT", {"default": 21.0, "min": 1.0, "max": 100.0, "step": 0.1}),
-                "画布高_cm": ("FLOAT", {"default": 29.7, "min": 1.0, "max": 100.0, "step": 0.1}),
-                "图像间距_cm": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 50.0, "step": 0.1}),
-                "阴影大小": ("INT", {"default": 5, "min": 0, "max": 20, "step": 1}),
-                "阴影模糊": ("INT", {"default": 5, "min": 0, "max": 20, "step": 1}),
-                "阴影不透明度": ("INT", {"default": 128, "min": 0, "max": 255, "step": 10}),
-                "自动对比度强度": ("INT", {"default": 0, "min": 0, "max": 200, "step": 1}),
-                "自动色调强度": ("INT", {"default": 0, "min": 0, "max": 200, "step": 1}),
-                "黑白": ("BOOLEAN", {"default": False}),
-                "水印开关": ("BOOLEAN", {"default": False}),
-                "水印文字": ("STRING", {"default": "机密文件", "multiline": True}),
-                "水印字体": (font_list, {"default": font_list[0]}),
-                "水印大小": ("INT", {"default": 48, "min": 0, "max": 1000, "step": 1}),
-                "水印颜色": ("GHCOLOR", {"default": "#808080"}),
-                "水印不透明度": ("INT", {"default": 50, "min": 0, "max": 100, "step": 1}),
-                "水印间距": ("INT", {"default": 150, "min": 10, "max": 1000, "step": 10}),
-                "水印角度": ("INT", {"default": 45, "min": -90, "max": 90, "step": 1}),
-                "背景色": ("GHCOLOR", {"default": "#FFFFFF"}),
+                "canvas_width_cm": ("FLOAT", {"default": 21.0, "min": 1.0, "max": 100.0, "step": 0.1}),
+                "canvas_height_cm": ("FLOAT", {"default": 29.7, "min": 1.0, "max": 100.0, "step": 0.1}),
+                "image_spacing_cm": ("FLOAT", {"default": 1.0, "min": 0.0, "max": 50.0, "step": 0.1}),
+                "shadow_size": ("INT", {"default": 5, "min": 0, "max": 20, "step": 1}),
+                "shadow_blur": ("INT", {"default": 5, "min": 0, "max": 20, "step": 1}),
+                "shadow_opacity": ("INT", {"default": 128, "min": 0, "max": 255, "step": 10}),
+                "auto_contrast_intensity": ("INT", {"default": 0, "min": 0, "max": 200, "step": 1}),
+                "auto_tone_intensity": ("INT", {"default": 0, "min": 0, "max": 200, "step": 1}),
+                "black_and_white": ("BOOLEAN", {"default": False}),
+                "watermark_toggle": ("BOOLEAN", {"default": False}),
+                "watermark_text": ("STRING", {"default": "Confidential file", "multiline": True}),
+                "watermark_font": (font_list, {"default": font_list[0]}),
+                "watermark_size": ("INT", {"default": 48, "min": 0, "max": 1000, "step": 1}),
+                "watermark_color": ("GHCOLOR", {"default": "#808080"}),
+                "watermark_opacity": ("INT", {"default": 50, "min": 0, "max": 100, "step": 1}),
+                "watermark_spacing": ("INT", {"default": 150, "min": 10, "max": 1000, "step": 10}),
+                "watermark_angle": ("INT", {"default": 45, "min": -90, "max": 90, "step": 1}),
+                "background_color": ("GHCOLOR", {"default": "#FFFFFF"}),
             },
             "optional": {
                 "back_image": ("IMAGE",),
@@ -290,139 +290,139 @@ class IDCardCorrectionAndComposition:
 
     RETURN_TYPES = ("IMAGE",)
     FUNCTION = "process"
-    CATEGORY = "💧孤海工具箱/证件照"
+    CATEGORY = "💧 Goohai Toolbox/ID Photo"
 
     def process(self, front_image, front_mask, 
                 back_image=None, back_mask=None,
-                自动对比度强度=0, 自动色调强度=0,
-                画布宽_cm=21.0, 画布高_cm=29.7, 背景色="#FFFFFF", 图像间距_cm=1.0,
-                阴影大小=5, 阴影模糊=5, 阴影不透明度=128, 黑白=False,
-                水印开关=False, 水印文字="机密文件", 水印字体="默认字体", 水印大小=48, 
-                水印颜色="#808080", 水印不透明度=50, 水印间距=150, 水印角度=45):
+                auto_contrast_intensity=0, auto_tone_intensity=0,
+                canvas_width_cm=21.0, canvas_height_cm=29.7, bg_color="#FFFFFF", image_spacing_cm=1.0,
+                shadow_size=5, shadow_blur=5, shadow_opacity=128, black_white=False,
+                watermark_switch=False, watermark_text="Confidential file", watermark_font="default_font", watermark_size=48, 
+                watermark_color="#808080", watermark_opacity=50, watermark_spacing=150, watermark_angle=45):
         
         dpi = 450
         id_width_cm = 8.56
         id_height_cm = 5.4
         
-        # 计算像素尺寸
+        # Calculate pixel dimensions
         id_width_px = cm_to_pixels(id_width_cm, dpi)
         id_height_px = cm_to_pixels(id_height_cm, dpi)
-        canvas_width_px = cm_to_pixels(画布宽_cm, dpi)
-        canvas_height_px = cm_to_pixels(画布高_cm, dpi)
-        spacing_px = cm_to_pixels(图像间距_cm, dpi)
+        canvas_width_px = cm_to_pixels(canvas_width_cm, dpi)
+        canvas_height_px = cm_to_pixels(canvas_height_cm, dpi)
+        spacing_px = cm_to_pixels(image_spacing_cm, dpi)
         
-        # 将背景色从十六进制转换为RGBA元组
-        bg_color = hex_to_rgb(背景色)
+        # Convert background color from hex to RGBA tuple
+        bg_color = hex_to_rgb(bg_color)
         
-        # 应用自动对比度和色调调整
-        if 自动对比度强度 > 0 or 自动色调强度 > 0:
-            front_image = preprocess_image(front_image, 自动对比度强度, 自动色调强度)
+        # Apply automatic contrast and tone adjustment
+        if auto_contrast_intensity > 0 or auto_tone_intensity > 0:
+            front_image = preprocess_image(front_image, auto_contrast_intensity, auto_tone_intensity)
             if back_image is not None:
-                back_image = preprocess_image(back_image, 自动对比度强度, 自动色调强度)
+                back_image = preprocess_image(back_image, auto_contrast_intensity, auto_tone_intensity)
         
-        # 横竖版检测与旋转
+        # Portrait/landscape detection and rotation
         front_image, front_mask = adjust_orientation(front_image, front_mask)
         if back_image is not None and back_mask is not None:
             back_image, back_mask = adjust_orientation(back_image, back_mask)
         
-        # 处理正面身份证
+        # Process front ID card
         front_corrected = perspective_transform(front_image, front_mask, id_width_px, id_height_px)
         if front_corrected is None:
-            raise ValueError("无法处理正面身份证图像")
+            raise ValueError("Failed to process front ID card image")
         
-        # 处理背面身份证（如果存在）
+        # Process back ID card (if exists)
         if back_image is not None and back_mask is not None:
             back_corrected = perspective_transform(back_image, back_mask, id_width_px, id_height_px)
             if back_corrected is None:
-                raise ValueError("无法处理背面身份证图像")
+                raise ValueError("Failed to process back ID card image")
         
-        # 创建自定义背景色的画布
+        # Create a canvas with custom background color
         canvas = Image.new('RGBA', (canvas_width_px, canvas_height_px), bg_color)
         
-        # 计算圆角半径（用于阴影）
+        # Calculate corner radius (for shadow)
         radius = int(min(id_width_px, id_height_px) * 0.07)
         
-        # 计算水平和垂直居中位置
+        # Calculate the horizontally and vertically centered position
         x_center = (canvas_width_px - id_width_px) // 2
         
-        # 计算总高度和起始位置
+        # Calculate the total height and starting position
         if back_image is not None and back_mask is not None:
-            # 双面模式：计算两张图片的总高度（包括间距）
+            # Double-sided mode: calculate total height of two images (including spacing)
             total_height = 2 * id_height_px + spacing_px
             start_y = (canvas_height_px - total_height) // 2
             
-            # 正面位置
+            # Front position
             front_y = start_y
-            # 背面位置
+            # Back position
             back_y = start_y + id_height_px + spacing_px
         else:
-            # 单面模式：居中放置
+            # Single-sided mode: center placement
             start_y = (canvas_height_px - id_height_px) // 2
             front_y = start_y
             back_y = None
         
-        # 创建阴影
+        # Create a shadow
         front_shadow = create_rounded_rectangle_shadow(
             id_width_px, id_height_px, radius, 
-            shadow_offset=阴影大小, 
-            shadow_blur=阴影模糊, 
-            shadow_opacity=阴影不透明度)
+            shadow_offset=shadow_size, 
+            shadow_blur=shadow_blur, 
+            shadow_opacity=shadow_opacity)
         
-        # 粘贴正面
-        canvas.paste(front_shadow, (x_center + 阴影大小, front_y + 阴影大小), front_shadow)
+        # Paste front side
+        canvas.paste(front_shadow, (x_center + shadow_size, front_y + shadow_size), front_shadow)
         front_img = Image.fromarray(front_corrected)
         canvas.paste(front_img, (x_center, front_y), front_img)
         
-        # 粘贴背面（如果存在）
+        # Paste back side (if exists)
         if back_image is not None and back_mask is not None:
             back_shadow = create_rounded_rectangle_shadow(
                 id_width_px, id_height_px, radius, 
-                shadow_offset=阴影大小, 
-                shadow_blur=阴影模糊, 
-                shadow_opacity=阴影不透明度)
+                shadow_offset=shadow_size, 
+                shadow_blur=shadow_blur, 
+                shadow_opacity=shadow_opacity)
             
-            canvas.paste(back_shadow, (x_center + 阴影大小, back_y + 阴影大小), back_shadow)
+            canvas.paste(back_shadow, (x_center + shadow_size, back_y + shadow_size), back_shadow)
             back_img = Image.fromarray(back_corrected)
             canvas.paste(back_img, (x_center, back_y), back_img)
         
-        # 转换为RGB（移除alpha通道）
+        # Convert to RGB (remove alpha channel)
         canvas = canvas.convert('RGB')
         
-        # 如果黑白开关打开，转换为灰度图
-        if 黑白:
+        # If black/white switch on, convert to grayscale image
+        if black_white:
             canvas = canvas.convert('L').convert('RGB')
         
-        # 新增水印功能
-        if 水印开关 and 水印文字 and 水印大小 > 0 and 水印不透明度 > 0:
-            # 将颜色从十六进制转换为RGB元组
-            color_hex = 水印颜色.lstrip('#')
+        # Added watermark functionality
+        if watermark_switch and watermark_text and watermark_size > 0 and watermark_opacity > 0:
+            # Convert colors from hexadecimal to RGB tuples
+            color_hex = watermark_color.lstrip('#')
             if len(color_hex) == 6:
                 color_rgb = tuple(int(color_hex[i:i+2], 16) for i in (0, 2, 4))
             else:
-                # 默认中性灰
+                # Default neutral gray
                 color_rgb = (128, 128, 128)
             
-            # 应用水印
+            # Apply watermark
             canvas = apply_watermark(
                 canvas, 
-                text=水印文字,
-                font_path=水印字体,
-                font_size=水印大小,
+                text=watermark_text,
+                font_path=watermark_font,
+                font_size=watermark_size,
                 color=color_rgb,
-                opacity=水印不透明度,
-                spacing=水印间距,
-                angle=水印角度
+                opacity=watermark_opacity,
+                spacing=watermark_spacing,
+                angle=watermark_angle
             )
         
-        # 转换为Tensor
+        # Convert to Tensor
         result = torch.from_numpy(np.array(canvas).astype(np.float32) / 255.0).unsqueeze(0)
         return (result,)
 
-# 节点名称映射
+# Node name mapping
 NODE_CLASS_MAPPINGS = {
     "IDCardCorrectionAndComposition": IDCardCorrectionAndComposition
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "IDCardCorrectionAndComposition": "孤海-身份证自动扶正拼版"
+    "IDCardCorrectionAndComposition": "Goohai - ID Card Auto-Upright and Layout"
 }

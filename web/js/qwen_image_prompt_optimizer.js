@@ -3,18 +3,18 @@ import { api } from "../../../scripts/api.js";
 
 const MAX_IMAGES = 10;
 const NODE_NAME = "QwenImagePromptOptimizer";
-const SKILL_INPUT_NAME = "自定义skill";
+const SKILL_INPUT_NAME = "Custom skill";
 const PROMPT_HEIGHT_PROPERTY = "qwen_prompt_height";
 const MIN_PROMPT_HEIGHT = 64;
-const SEED_WIDGET_NAMES = new Set(["种子值", "seed"]);
-const SEED_MODE_WIDGET_NAMES = new Set(["种子模式", "seed_mode"]);
+const SEED_WIDGET_NAMES = new Set(["Seed Value", "seed"]);
+const SEED_MODE_WIDGET_NAMES = new Set(["Seed Mode", "seed_mode"]);
 const LAST_SEED_MODE_PROPERTY = "goohai_last_executed_seed_mode";
 const LLAMA_STATUS_ROUTE = "/goohai/qwen_image_prompt_optimizer/llama_status";
 const LLAMA_INSTALL_ROUTE = "/goohai/qwen_image_prompt_optimizer/install_llama";
-const imageName = (index) => `图像_${String(index + 1).padStart(2, "0")}`;
+const imageName = (index) => `Image_${String(index + 1).padStart(2, "0")}`;
 const isImageInput = (slot) => {
     const name = String(slot?.name || "");
-    return name.startsWith("图像_") || name.startsWith("image_");
+    return name.startsWith("Image_") || name.startsWith("image_");
 };
 
 function connected(slot) {
@@ -52,7 +52,7 @@ function syncSkillInput(node) {
 }
 
 function promptWidget(node) {
-    return node.widgets?.find((item) => item.name === "用户提示词" || item.name === "user_prompt");
+    return node.widgets?.find((item) => item.name === "User Prompt" || item.name === "user_prompt");
 }
 
 function installBypassHook() {
@@ -86,7 +86,7 @@ function installBypassHook() {
         for (const { id, widget } of bypassed) {
             const inputs = prompt.output[id]?.inputs;
             if (!inputs) continue;
-            inputs["用户提示词"] ??= widget?.value ?? "";
+            inputs["User Prompt"] ??= widget?.value ?? "";
             inputs.goohai_bypass = true;
             delete inputs[SKILL_INPUT_NAME];
             for (const name of Object.keys(inputs)) {
@@ -124,7 +124,7 @@ function widgetValue(node, names) {
 }
 
 function dependencyMessage(message, success = false) {
-    const text = String(message || "未知错误");
+    const text = String(message || "Unknown error");
     const escaped = text
         .replaceAll("&", "&amp;")
         .replaceAll("<", "&lt;")
@@ -154,20 +154,20 @@ async function installLlamaDependencyButton(node) {
     }
     if (!status?.needs_install || node._goohaiLlamaInstallWidget) return;
     const canInstall = status.supported === true;
-    const label = "llama-cpp需0.3.48以上，点击自动安装";
+    const label = "llama-cpp requires 0.3.48 or above, click to auto-install";
     const widget = node.addWidget("button", label, null, async () => {
         if (!canInstall) {
-            dependencyMessage(`${status.reason}\n请从以下地址手动安装：\n${status.release_url}`);
+            dependencyMessage(`${status.reason}\nPlease manually install from the following address:\n${status.release_url}`);
             window.open(status.release_url, "_blank", "noopener,noreferrer");
             return;
         }
         const confirmed = window.confirm(
-            `${status.installed_version ? `当前 llama-cpp-python 版本：${status.installed_version}` : "当前未安装 llama-cpp-python"}`
-            + `\n\n将使用当前 ComfyUI 的 Python 自动安装匹配 ${status.backend} 的最新官方 wheel。安装后必须完全重启 ComfyUI。`
-            + "此安装需从github下载轮子，请确保网络能正常访问github才能安装成功。是否继续？",
+            `${status.installed_version ? `Current llama-cpp-python version: ${status.installed_version}` : "llama-cpp-python not currently installed"}`
+            + `\n\nWill automatically install the latest official wheel matching ${status.backend} using ComfyUI's current Python. A full restart of ComfyUI is required after installation.`
+            + "This installation requires downloading wheels from GitHub. Ensure your network can access GitHub normally for successful installation. Continue?",
         );
         if (!confirmed) return;
-        widget.name = "正在安装 llama-cpp...";
+        widget.name = "Installing llama-cpp...";
         widget.label = widget.name;
         node.setDirtyCanvas?.(true, true);
         try {
@@ -178,14 +178,14 @@ async function installLlamaDependencyButton(node) {
             });
             const result = await response.json();
             if (!response.ok || !result?.success) throw new Error(result?.message || `HTTP ${response.status}`);
-            widget.name = "安装完成，请重启 ComfyUI";
+            widget.name = "Installation complete, please restart ComfyUI";
             widget.label = widget.name;
             widget.callback = () => dependencyMessage(result.message, true);
-            dependencyMessage(`${result.message}\n\n已安装：${result.wheel}`, true);
+            dependencyMessage(`${result.message}\n\nInstalled: ${result.wheel}`, true);
         } catch (error) {
-            widget.name = "安装失败，点击重试";
+            widget.name = "Installation failed, click to retry";
             widget.label = widget.name;
-            dependencyMessage(`llama-cpp-python 安装失败：\n${error?.message || error}\n\n可前往发布页手动安装：\n${status.release_url}`);
+            dependencyMessage(`llama-cpp-python installation failed:\n${error?.message || error}\n\nYou can go to the release page to manually install:\n${status.release_url}`);
         }
         node.setDirtyCanvas?.(true, true);
     });
@@ -209,7 +209,7 @@ function prepareRuntimeSeeds() {
     for (const node of nodes) {
         if (node?.comfyClass !== NODE_NAME && node?.type !== NODE_NAME) continue;
         const mode = widgetValue(node, SEED_MODE_WIDGET_NAMES);
-        if (mode === "随机") updateSeedWidget(node, nextRandomSeed());
+        if (mode === "random") updateSeedWidget(node, nextRandomSeed());
     }
 }
 
@@ -223,9 +223,9 @@ function prepareRuntimeSeedModes() {
         const selectedMode = widget.value;
         const lastExecutedMode = node._goohaiLastExecutedSeedMode
             || node.properties?.[LAST_SEED_MODE_PROPERTY];
-        const queuedMode = selectedMode === "固定"
-            && lastExecutedMode === "随机"
-            ? "随机"
+        const queuedMode = selectedMode === "Fixed"
+            && lastExecutedMode === "random"
+            ? "random"
             : selectedMode;
         node._goohaiQueuedSeedMode = selectedMode;
         if (queuedMode !== selectedMode) {
@@ -356,7 +356,7 @@ function sync(node) {
     for (const slot of slots) {
         if (!isImageInput(slot)) continue;
         slot.name = imageName(number);
-        slot.label = `图像 ${number + 1}`;
+        slot.label = `image ${number + 1}`;
         number += 1;
     }
     syncSkillInput(node);

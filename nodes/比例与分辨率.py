@@ -2,10 +2,10 @@ import math
 
 
 class GoohaiRatioAndResolution:
-    """根据目标比例和模式计算输出图像尺寸。"""
+    """Calculate output image size based on target ratio and mode."""
 
     RATIO_OPTIONS = [
-        "原始比例",
+        "original_ratio",
         "1:1",
         "2:3",
         "3:2",
@@ -17,16 +17,16 @@ class GoohaiRatioAndResolution:
         "21:9",
         "1:2",
         "2:1",
-        "自定义宽高",
+        "custom_w_h",
     ]
 
     MODE_OPTIONS = [
-        "固定长边",
-        "固定短边",
-        "固定宽度",
-        "固定高度",
-        "总像素",
-        "长边（范围）",
+        "fix_long_edge",
+        "fix_short_edge",
+        "fixed_width",
+        "fixed_height",
+        "total_pixels",
+        "Long Edge (Range)",
     ]
 
     RATIO_VALUES = {
@@ -47,38 +47,38 @@ class GoohaiRatioAndResolution:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "比例": (cls.RATIO_OPTIONS, {"default": "原始比例"}),
-                "模式": (cls.MODE_OPTIONS, {"default": "固定长边"}),
-                "固定边像素": ("INT", {"default": 1024, "min": 8, "max": 10240, "step": 1}),
-                "百万像素": ("FLOAT", {"default": 2.0, "min": 0.2, "max": 50.0, "step": 0.1}),
-                "长边最小": ("INT", {"default": 512, "min": 8, "max": 10240, "step": 1}),
-                "长边最大": ("INT", {"default": 2048, "min": 8, "max": 10240, "step": 1}),
-                "自定宽度": ("INT", {"default": 1024, "min": 8, "max": 10240, "step": 1}),
-                "自定高度": ("INT", {"default": 1024, "min": 8, "max": 10240, "step": 1}),
-                "倍数取整": ("INT", {"default": 16, "min": 0, "max": 1024, "step": 1}),
+                "aspect_ratio": (cls.RATIO_OPTIONS, {"default": "original_ratio"}),
+                "mode": (cls.MODE_OPTIONS, {"default": "fix_long_edge"}),
+                "fixed_edge_pixels": ("INT", {"default": 1024, "min": 8, "max": 10240, "step": 1}),
+                "megapixels": ("FLOAT", {"default": 2.0, "min": 0.2, "max": 50.0, "step": 0.1}),
+                "min_long_edge": ("INT", {"default": 512, "min": 8, "max": 10240, "step": 1}),
+                "max_long_edge": ("INT", {"default": 2048, "min": 8, "max": 10240, "step": 1}),
+                "custom_width": ("INT", {"default": 1024, "min": 8, "max": 10240, "step": 1}),
+                "custom_height": ("INT", {"default": 1024, "min": 8, "max": 10240, "step": 1}),
+                "round_up_by_multiple": ("INT", {"default": 16, "min": 0, "max": 1024, "step": 1}),
             },
             "optional": {
-                "图像": ("IMAGE",),
+                "image": ("IMAGE",),
             },
         }
 
     RETURN_TYPES = ("STRING", "INT", "INT")
-    RETURN_NAMES = ("比例", "宽度", "高度")
+    RETURN_NAMES = ("aspect_ratio", "width", "height")
     FUNCTION = "calculate"
-    CATEGORY = "💧孤海工具箱/图像"
+    CATEGORY = "💧 Goohai Toolbox/Image"
 
     @staticmethod
-    def _image_size(图像):
-        """读取 ComfyUI IMAGE 的最后一个有效图像尺寸。"""
-        if 图像 is None:
+    def _image_size(image):
+        """Read the last valid image size of ComfyUI IMAGE."""
+        if image is None:
             return 1, 1
 
         try:
-            shape = tuple(图像.shape)
+            shape = tuple(image.shape)
         except AttributeError:
             return 1, 1
 
-        # ComfyUI IMAGE 通常为 [batch, height, width, channels]。
+        # ComfyUI IMAGE is usually [batch, height, width, channels].
         if len(shape) >= 3:
             height = int(shape[-3])
             width = int(shape[-2])
@@ -93,7 +93,7 @@ class GoohaiRatioAndResolution:
         if multiple <= 0:
             return max(1, int(round(value)))
 
-        # 保持尺寸有效：目标值小于一个倍数时仍输出一个倍数，而不是 0。
+        # Keep size valid: if target value is less than one multiple, still output one multiple, not 0.
         return max(multiple, int(round(value / multiple)) * multiple)
 
     @staticmethod
@@ -105,17 +105,17 @@ class GoohaiRatioAndResolution:
         return max(multiple, int(round(value / multiple)) * multiple)
 
     @classmethod
-    def _ratio(cls, 比例, 图像):
-        if 比例 == "原始比例":
-            原宽度, 原高度 = cls._image_size(图像)
-            return float(原宽度), float(原高度)
-        if 比例 == "自定义宽高":
+    def _ratio(cls, ratio, image):
+        if ratio == "original_ratio":
+            original_width, original_height = cls._image_size(image)
+            return float(original_width), float(original_height)
+        if ratio == "custom_w_h":
             return None
-        return cls.RATIO_VALUES.get(比例, (1.0, 1.0))
+        return cls.RATIO_VALUES.get(ratio, (1.0, 1.0))
 
     @staticmethod
     def _simplest_ratio(width, height):
-        """根据最终整数宽高返回最简整数比例字符串。"""
+        """Return simplest integer ratio string based on final integer width and height."""
         width = max(1, int(width))
         height = max(1, int(height))
         divisor = math.gcd(width, height)
@@ -123,80 +123,80 @@ class GoohaiRatioAndResolution:
 
     def calculate(
         self,
-        比例,
-        模式,
-        固定边像素,
-        百万像素,
-        长边最小,
-        长边最大,
-        自定宽度,
-        自定高度,
-        倍数取整,
-        图像=None,
+        ratio,
+        mode,
+        fixed_edge_px,
+        megapixels,
+        min_long_side,
+        max_long_side,
+        custom_width_cn2,
+        custom_height_cn2,
+        multiplier_rounded,
+        image=None,
     ):
-        if 比例 == "自定义宽高":
-            宽度 = float(自定宽度)
-            高度 = float(自定高度)
+        if ratio == "custom_w_h":
+            width = float(custom_width_cn2)
+            height = float(custom_height_cn2)
         else:
-            比例宽, 比例高 = self._ratio(比例, 图像)
-            比例宽 = max(1.0, float(比例宽))
-            比例高 = max(1.0, float(比例高))
+            ratio_width, ratio_height = self._ratio(ratio, image)
+            ratio_width = max(1.0, float(ratio_width))
+            ratio_height = max(1.0, float(ratio_height))
 
-            if 模式 == "长边（范围）" and 比例 != "自定义宽高":
-                原宽度, 原高度 = self._image_size(图像)
-                原图长边 = max(1536, 原宽度, 原高度) if (原宽度 <= 1 or 原高度 <= 1) else max(原宽度, 原高度)
-                最小长边 = max(8, int(长边最小))
-                最大长边 = max(8, int(长边最大))
-                if 最小长边 > 最大长边:
-                    最小长边, 最大长边 = 最大长边, 最小长边
-                目标长边 = min(max(原图长边, 最小长边), 最大长边)
-                缩放 = float(目标长边) / max(比例宽, 比例高)
-                宽度, 高度 = 比例宽 * 缩放, 比例高 * 缩放
-            elif 模式 == "固定长边":
-                缩放 = float(固定边像素) / max(比例宽, 比例高)
-                宽度, 高度 = 比例宽 * 缩放, 比例高 * 缩放
-            elif 模式 == "固定短边":
-                缩放 = float(固定边像素) / min(比例宽, 比例高)
-                宽度, 高度 = 比例宽 * 缩放, 比例高 * 缩放
-            elif 模式 == "固定宽度":
-                宽度 = float(固定边像素)
-                高度 = 宽度 * 比例高 / 比例宽
-            elif 模式 == "固定高度":
-                高度 = float(固定边像素)
-                宽度 = 高度 * 比例宽 / 比例高
-            elif 模式 == "总像素":
-                # 与 ComfyUI 官方 Resolution Selector 一致：MP 按 1024²
-                # 计算目标面积，随后每条边按倍数就近取整。
-                面积 = max(0.2, float(百万像素)) * 1024.0 * 1024.0
-                缩放 = math.sqrt(面积 / (比例宽 * 比例高))
-                宽度, 高度 = 比例宽 * 缩放, 比例高 * 缩放
+            if mode == "Long Edge (Range)" and ratio != "custom_w_h":
+                original_width, original_height = self._image_size(image)
+                original_long_side = max(1536, original_width, original_height) if (original_width <= 1 or original_height <= 1) else max(original_width, original_height)
+                min_long_edge = max(8, int(min_long_side))
+                max_long_edge = max(8, int(max_long_side))
+                if min_long_edge > max_long_edge:
+                    min_long_edge, max_long_edge = max_long_edge, min_long_edge
+                target_long_side = min(max(original_long_side, min_long_edge), max_long_edge)
+                scale = float(target_long_side) / max(ratio_width, ratio_height)
+                width, height = ratio_width * scale, ratio_height * scale
+            elif mode == "fix_long_edge":
+                scale = float(fixed_edge_px) / max(ratio_width, ratio_height)
+                width, height = ratio_width * scale, ratio_height * scale
+            elif mode == "fix_short_edge":
+                scale = float(fixed_edge_px) / min(ratio_width, ratio_height)
+                width, height = ratio_width * scale, ratio_height * scale
+            elif mode == "fixed_width":
+                width = float(fixed_edge_px)
+                height = width * ratio_height / ratio_width
+            elif mode == "fixed_height":
+                height = float(fixed_edge_px)
+                width = height * ratio_width / ratio_height
+            elif mode == "total_pixels":
+                # Consistent with ComfyUI official Resolution Selector: MP by 1024²
+                # Calculate the target area, then round each side to the nearest multiple by a factor.
+                area = max(0.2, float(megapixels)) * 1024.0 * 1024.0
+                scale = math.sqrt(area / (ratio_width * ratio_height))
+                width, height = ratio_width * scale, ratio_height * scale
             else:
-                # 容错：未知模式按固定长边处理。
-                缩放 = float(固定边像素) / max(比例宽, 比例高)
-                宽度, 高度 = 比例宽 * 缩放, 比例高 * 缩放
+                # Fault tolerance: unknown mode handled as fixed long edge.
+                scale = float(fixed_edge_px) / max(ratio_width, ratio_height)
+                width, height = ratio_width * scale, ratio_height * scale
 
-        if 模式 == "总像素" and 比例 != "自定义宽高":
-            最终宽度 = self._round_to_multiple(宽度, 倍数取整)
-            最终高度 = self._round_to_multiple(高度, 倍数取整)
+        if mode == "total_pixels" and ratio != "custom_w_h":
+            final_width = self._round_to_multiple(width, multiplier_rounded)
+            final_height = self._round_to_multiple(height, multiplier_rounded)
         else:
-            最终宽度 = self._round_to_multiple(宽度, 倍数取整)
-            最终高度 = self._round_to_multiple(高度, 倍数取整)
-        if 比例 in ("原始比例", "自定义宽高"):
-            输出比例 = self._simplest_ratio(最终宽度, 最终高度)
+            final_width = self._round_to_multiple(width, multiplier_rounded)
+            final_height = self._round_to_multiple(height, multiplier_rounded)
+        if ratio in ("original_ratio", "custom_w_h"):
+            output_ratio = self._simplest_ratio(final_width, final_height)
         else:
-            输出比例 = str(比例)
-        最终比值 = round(float(最终宽度) / float(最终高度), 10)
-        # 通过 UI 执行事件把实际后端结果回传给前端节点，
-        # 这样中间经过其他图像节点、运行前无法读取尺寸时，
-        # 执行完成后仍能显示真实的最终宽高。
+            output_ratio = str(ratio)
+        final_ratio = round(float(final_width) / float(final_height), 10)
+        # Pass actual backend results back to frontend node via UI execution event,
+        # This way, when passing through other image nodes and dimensions cannot be read before execution,
+        # Real final width and height can still be displayed after execution.
         return {
-            "result": (输出比例, 最终宽度, 最终高度),
+            "result": (output_ratio, final_width, final_height),
             "ui": {
                 "ratio_resolution": [{
-                    "width": 最终宽度,
-                    "height": 最终高度,
-                    "ratio": 最终比值,
-                    "ratio_string": 输出比例,
+                    "width": final_width,
+                    "height": final_height,
+                    "ratio": final_ratio,
+                    "ratio_string": output_ratio,
                 }]
             },
         }
@@ -207,5 +207,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GoohaiRatioAndResolution": "比例与分辨率",
+    "GoohaiRatioAndResolution": "Aspect Ratio & Resolution",
 }

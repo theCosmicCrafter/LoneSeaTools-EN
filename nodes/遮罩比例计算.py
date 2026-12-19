@@ -1,24 +1,24 @@
 import torch
 
-class 孤海遮罩比例计算:
+class lonely_sea_mask_ratio_calculation:
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
                 "mask": ("MASK",),
-                "扩展百分比": ("FLOAT", {"default": 20, "min": 0, "max": 1000, "step": 0.1}),
-                "模糊百分比": ("FLOAT", {"default": 5, "min": 0, "max": 1000, "step": 0.1}),
+                "expand_percentage": ("FLOAT", {"default": 20, "min": 0, "max": 1000, "step": 0.1}),
+                "blur_percentage": ("FLOAT", {"default": 5, "min": 0, "max": 1000, "step": 0.1}),
             }
         }
 
     RETURN_TYPES = ("INT", "FLOAT", "INT", "FLOAT")
-    RETURN_NAMES = ("扩展整", "扩展浮", "模糊整", "模糊浮")
-    FUNCTION = "计算"
-    CATEGORY = "💧孤海工具箱/遮罩"
+    RETURN_NAMES = ("Expand Integer", "Expand Float", "Blur int", "Blur float")
+    FUNCTION = "calculate"
+    CATEGORY = "💧 Goohai Toolbox/Mask"
 
-    def 计算(self, mask, 扩展百分比, 模糊百分比):
-        # 提取有效遮罩宽度（白色区域）
+    def calculate(self, mask, expand_pct, blur_percentage):
+        # Extract valid mask width (white area)
         mask_2d = mask.squeeze(0)
         binary_mask = (mask_2d >= 0.5)
         valid_columns = torch.any(binary_mask, dim=0)
@@ -31,18 +31,18 @@ class 孤海遮罩比例计算:
             right = valid_indices.max().item()
             width = float(right - left + 1)
 
-        # 计算双精度数值
-        扩展浮点 = int(width * 扩展百分比 / 100)
-        扩展整数 = int(扩展浮点)
-        模糊浮点 = int(width * 模糊百分比 / 100)
-        模糊整数 = int(模糊浮点)
+        # Calculate double-precision value
+        expand_float = int(width * expand_pct / 100)
+        expand_int = int(expand_float)
+        blur_float = int(width * blur_percentage / 100)
+        blur_integer = int(blur_float)
 
-        return (扩展整数, 扩展浮点, 模糊整数, 模糊浮点)
+        return (expand_int, expand_float, blur_integer, blur_float)
 
 NODE_CLASS_MAPPINGS = {
-    "孤海遮罩比例计算": 孤海遮罩比例计算
+    "孤海遮罩比例计算": lonely_sea_mask_ratio_calculation
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "孤海遮罩比例计算": "孤海遮罩比例计算"
+    "孤海遮罩比例计算": "Goohai mask ratio calculation"
 }

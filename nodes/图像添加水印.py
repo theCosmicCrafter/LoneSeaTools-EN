@@ -3,19 +3,19 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageEnhance
 import torch
 
-class 孤海_图像添加水印:
+class guhai_add_watermark:
     def __init__(self):
-        # 修改为上级目录下的fonts文件夹
+        # Modify to fonts folder in parent directory
         current_dir = os.path.dirname(os.path.abspath(__file__))
         parent_dir = os.path.dirname(current_dir)
         self.font_dir = os.path.join(parent_dir, "fonts")
-        # 确保字体文件夹存在
+        # Ensure font folder exists
         if not os.path.exists(self.font_dir):
             os.makedirs(self.font_dir)
         
     @classmethod
     def INPUT_TYPES(cls):
-        # 获取可用字体列表 - 同样修改为上级目录下的fonts文件夹
+        # Get available font list - also modified to use the fonts folder in the parent directory
         current_dir = os.path.dirname(os.path.abspath(__file__))
         parent_dir = os.path.dirname(current_dir)
         font_dir = os.path.join(parent_dir, "fonts")
@@ -25,235 +25,235 @@ class 孤海_图像添加水印:
         
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "水印文本": ("STRING", {"default": "水印"}),
-                "字体": (font_files,),
-                "水印大小百分比": ("INT", {"default": 5, "min": 0, "max": 100, "step": 1}),
-                "水印不透明度": ("INT", {"default": 50, "min": 0, "max": 100, "step": 1}),
-                "水平位置": (["居中", "靠左", "靠右"],),
-                "垂直位置": (["居中", "靠上", "靠下"],),
-                "X偏移百分比": ("INT", {"default": 0, "min": 0, "max": 50, "step": 1}),
-                "Y偏移百分比": ("INT", {"default": 0, "min": 0, "max": 50, "step": 1}),
-                "文字颜色": ("GHCOLOR", {"default": "#FFFFFF"}),
-                "水印平铺": ("BOOLEAN", {"default": False}),
-                "水印角度": ("INT", {"default": 0, "min": -90, "max": 90, "step": 1}),
-                "水印间距": ("INT", {"default": 10, "min": 0, "max": 50, "step": 1}),
-                "输出透明通道": ("BOOLEAN", {"default": False}),
+                "image": ("IMAGE",),
+                "watermark_text": ("STRING", {"default": "Watermark"}),
+                "font": (font_files,),
+                "watermark_size_percentage": ("INT", {"default": 5, "min": 0, "max": 100, "step": 1}),
+                "watermark_opacity": ("INT", {"default": 50, "min": 0, "max": 100, "step": 1}),
+                "horizontal_position": (["center", "left_aligned", "right_aligned"],),
+                "vertical_position": (["center", "top_aligned", "bottom_aligned"],),
+                "x_offset_percentage": ("INT", {"default": 0, "min": 0, "max": 50, "step": 1}),
+                "y_offset_percentage": ("INT", {"default": 0, "min": 0, "max": 50, "step": 1}),
+                "text_color": ("GHCOLOR", {"default": "#FFFFFF"}),
+                "watermark_tiling": ("BOOLEAN", {"default": False}),
+                "watermark_angle": ("INT", {"default": 0, "min": -90, "max": 90, "step": 1}),
+                "watermark_spacing": ("INT", {"default": 10, "min": 0, "max": 50, "step": 1}),
+                "output_alpha_channel": ("BOOLEAN", {"default": False}),
             },
             "optional": {
-                "水印图像": ("IMAGE",),
+                "watermark_image": ("IMAGE",),
             }
         }
     
     RETURN_TYPES = ("IMAGE",)
-    FUNCTION = "添加水印"
-    CATEGORY = "💧孤海工具箱/图像"
+    FUNCTION = "Add Watermark"
+    CATEGORY = "💧 Goohai Toolbox/Image"
     
-    def 添加水印(self, 图像, 水印文本, 字体, 水印大小百分比, 水印不透明度,
-                  水平位置, 垂直位置, X偏移百分比, Y偏移百分比,
-                  文字颜色, 水印平铺, 水印角度, 水印间距, 输出透明通道,
-                  水印图像=None):
-        # 将PyTorch张量转换为PIL图像
-        img = self.张量转PIL(图像)
+    def add_watermark(self, image, watermark_content, font, watermark_size_pct, watermark_opacity,
+                  horizontal_position, vertical_pos, x_offset_pct, y_offset_pct,
+                  text_color, watermark_tile, watermark_angle, watermark_spacing, output_alpha_channel,
+                  watermark_img=None):
+        # Convert PyTorch tensor to PIL image
+        img = self.tensor_to_pil(image)
         
-        # 确保图像有Alpha通道用于处理透明度
+        # Ensure image has an Alpha channel for transparency handling
         if img.mode in ('RGB', 'L'):
             img = img.convert('RGBA')
         
-        # 处理水印
-        if 水印图像 is not None:
-            # 使用图像水印
-            watermark = self.张量转PIL(水印图像)
-            result = self.应用图像水印(img, watermark, 水印大小百分比, 
-                                        水印不透明度, 水平位置, 
-                                        垂直位置, X偏移百分比, 
-                                        Y偏移百分比, 水印角度)
+        # Process watermark
+        if watermark_img is not None:
+            # Use image watermark
+            watermark = self.tensor_to_pil(watermark_img)
+            result = self.apply_image_watermark(img, watermark, watermark_size_pct, 
+                                        watermark_opacity, horizontal_position, 
+                                        vertical_pos, x_offset_pct, 
+                                        y_offset_pct, watermark_angle)
         else:
-            # 使用文字水印
-            result = self.应用文字水印(img, 水印文本, 字体, 水印大小百分比, 
-                                       水印不透明度, 水平位置, 
-                                       垂直位置, X偏移百分比, 
-                                       Y偏移百分比, 文字颜色, 水印平铺, 
-                                       水印角度, 水印间距)
+            # Use text watermark
+            result = self.apply_text_watermark(img, watermark_content, font, watermark_size_pct, 
+                                       watermark_opacity, horizontal_position, 
+                                       vertical_pos, x_offset_pct, 
+                                       y_offset_pct, text_color, watermark_tile, 
+                                       watermark_angle, watermark_spacing)
         
-        # 处理输出通道
-        if not 输出透明通道 and result.mode == 'RGBA':
+        # Process output channel
+        if not output_alpha_channel and result.mode == 'RGBA':
             result = result.convert('RGB')
         
-        # 将PIL图像转换回PyTorch张量
-        return (self.PIL转张量(result),)
+        # Convert PIL image back to PyTorch tensor
+        return (self.pil_to_tensor(result),)
     
-    def 应用图像水印(self, 原图, 水印图, 大小百分比, 不透明度, 
-                     水平位置, 垂直位置, X偏移, Y偏移, 角度):
-        # 调整水印大小 - 修改为按水印图像自身的百分比
-        水印宽, 水印高 = 水印图.size
-        比例 = 大小百分比 / 100.0
-        新水印尺寸 = (int(水印宽 * 比例), int(水印高 * 比例))
-        水印 = 水印图.resize(新水印尺寸, Image.Resampling.LANCZOS)
+    def apply_image_watermark(self, original_image, watermark_image, size_pct, opacity, 
+                     horizontal_position, vertical_pos, x_offset, y_offset, angle):
+        # Adjust watermark size - modify to percentage based on watermark image itself
+        watermark_width, watermark_height = watermark_image.size
+        ratio = size_pct / 100.0
+        new_watermark_size = (int(watermark_width * ratio), int(watermark_height * ratio))
+        watermark = watermark_image.resize(new_watermark_size, Image.Resampling.LANCZOS)
         
-        # 确保水印有Alpha通道
-        if 水印.mode != 'RGBA':
-            水印 = 水印.convert('RGBA')
+        # Ensure watermark has an Alpha channel
+        if watermark.mode != 'RGBA':
+            watermark = watermark.convert('RGBA')
         
-        # 调整水印透明度
-        alpha = 水印.split()[3]
-        alpha = ImageEnhance.Brightness(alpha).enhance(不透明度 / 100)
-        水印.putalpha(alpha)
+        # Adjust watermark transparency
+        alpha = watermark.split()[3]
+        alpha = ImageEnhance.Brightness(alpha).enhance(opacity / 100)
+        watermark.putalpha(alpha)
         
-        # 旋转水印
-        if 角度 != 0:
-            水印 = 水印.rotate(角度, expand=True, resample=Image.Resampling.BICUBIC)
+        # Rotate watermark
+        if angle != 0:
+            watermark = watermark.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
         
-        # 计算水印位置
-        水印宽, 水印高 = 水印.size
-        原图宽, 原图高 = 原图.size
-        x, y = self.计算位置(原图宽, 原图高, 水印宽, 水印高,
-                            水平位置, 垂直位置, X偏移, Y偏移)
+        # Calculate the watermark position
+        watermark_width, watermark_height = watermark.size
+        original_width, original_height = original_image.size
+        x, y = self.calculate_position(original_width, original_height, watermark_width, watermark_height,
+                            horizontal_position, vertical_pos, x_offset, y_offset)
         
-        # 创建一个临时图像来应用水印
-        临时图层 = Image.new('RGBA', 原图.size, (0, 0, 0, 0))
-        临时图层.paste(水印, (x, y), 水印)
+        # Create temporary image to apply watermark
+        temp_layer = Image.new('RGBA', original_image.size, (0, 0, 0, 0))
+        temp_layer.paste(watermark, (x, y), watermark)
         
-        # 合并水印和原图
-        return Image.alpha_composite(原图, 临时图层)
+        # Merge watermark and original image
+        return Image.alpha_composite(original_image, temp_layer)
     
-    def 应用文字水印(self, 原图, 文字, 字体名, 大小百分比, 不透明度, 
-                    水平位置, 垂直位置, X偏移, Y偏移, 颜色, 
-                    平铺, 角度, 间距):
-        # 文字水印保持原来的逻辑 - 按底图高度的百分比
-        原图宽, 原图高 = 原图.size
-        文字大小 = int(原图高 * (大小百分比 / 100))
+    def apply_text_watermark(self, original_image, text, font_name, size_pct, opacity, 
+                    horizontal_position, vertical_pos, x_offset, y_offset, color, 
+                    tile, angle, spacing):
+        # Text watermark keeps original logic - percentage of base image height
+        original_width, original_height = original_image.size
+        text_size = int(original_height * (size_pct / 100))
         
-        # 加载字体（使用修改后的上级目录路径）
-        字体路径 = os.path.join(self.font_dir, 字体名)
+        # load_font (use modified parent directory path)
+        font_path = os.path.join(self.font_dir, font_name)
         try:
-            字体 = ImageFont.truetype(字体路径, 文字大小)
+            font = ImageFont.truetype(font_path, text_size)
         except:
-            # 加载失败时使用默认字体
-            字体 = ImageFont.load_default()
+            # Use default font when loading fails
+            font = ImageFont.load_default()
         
-        # 获取文字大小和偏移量
-        文字宽, 文字高, 偏移_y = self.获取文字大小(文字, 字体)
+        # Get text size and offset
+        text_width, text_height, offset_y = self.get_text_size(text, font)
         
-        # 创建足够大的文字图层（增加一些安全边距）
-        安全边距 = int(文字大小 * 0.1)  # 10%的安全边距
-        文字图层 = Image.new('RGBA', 
-                             (文字宽 + 2 * 安全边距, 
-                              文字高 + 2 * 安全边距), 
+        # Create a text layer large enough (add some safety margin)
+        safe_margin = int(text_size * 0.1)  # 10% safe margin
+        text_layer = Image.new('RGBA', 
+                             (text_width + 2 * safe_margin, 
+                              text_height + 2 * safe_margin), 
                              (0, 0, 0, 0))
-        draw = ImageDraw.Draw(文字图层)
+        draw = ImageDraw.Draw(text_layer)
         
-        # 解析颜色
-        颜色带透明 = self.十六进制转RGBA(颜色, 不透明度)
+        # parse_color
+        color_with_alpha = self.hex_to_rgba(color, opacity)
         
-        # 绘制文字（调整位置以避免截断）
-        draw.text((安全边距, 安全边距 - 偏移_y), 文字, font=字体, fill=颜色带透明)
+        # Draw text (adjust position to avoid truncation)
+        draw.text((safe_margin, safe_margin - offset_y), text, font=font, fill=color_with_alpha)
         
-        # 旋转文字
-        if 角度 != 0:
-            文字图层 = 文字图层.rotate(角度, expand=True, resample=Image.Resampling.BICUBIC)
-            文字宽, 文字高 = 文字图层.size
+        # Rotate text
+        if angle != 0:
+            text_layer = text_layer.rotate(angle, expand=True, resample=Image.Resampling.BICUBIC)
+            text_width, text_height = text_layer.size
         
-        # 创建临时图像来应用水印
-        临时图层 = Image.new('RGBA', 原图.size, (0, 0, 0, 0))
+        # Create temporary image to apply watermark
+        temp_layer = Image.new('RGBA', original_image.size, (0, 0, 0, 0))
         
-        if 平铺:
-            # 平铺水印
-            间距像素 = int(原图高 * (间距 / 100))
-            # 计算每行每列可以放置多少水印
-            列数 = (原图宽 // (文字宽 + 间距像素)) + 2
-            行数 = (原图高 // (文字高 + 间距像素)) + 2
+        if tile:
+            # Tiled watermark
+            spacing_px = int(original_height * (spacing / 100))
+            # Calculate how many watermarks can be placed in each row and column
+            col_count = (original_width // (text_width + spacing_px)) + 2
+            num_rows = (original_height // (text_height + spacing_px)) + 2
             
-            for i in range(列数):
-                for j in range(行数):
-                    x = i * (文字宽 + 间距像素) - 文字宽
-                    y = j * (文字高 + 间距像素) - 文字高
-                    临时图层.paste(文字图层, (x, y), 文字图层)
+            for i in range(col_count):
+                for j in range(num_rows):
+                    x = i * (text_width + spacing_px) - text_width
+                    y = j * (text_height + spacing_px) - text_height
+                    temp_layer.paste(text_layer, (x, y), text_layer)
         else:
-            # 单一水印
-            x, y = self.计算位置(原图宽, 原图高, 文字宽, 文字高,
-                                水平位置, 垂直位置, X偏移, Y偏移)
-            临时图层.paste(文字图层, (x, y), 文字图层)
+            # Single watermark
+            x, y = self.calculate_position(original_width, original_height, text_width, text_height,
+                                horizontal_position, vertical_pos, x_offset, y_offset)
+            temp_layer.paste(text_layer, (x, y), text_layer)
         
-        # 合并水印和原图
-        return Image.alpha_composite(原图, 临时图层)
+        # Merge watermark and original image
+        return Image.alpha_composite(original_image, temp_layer)
     
-    def 计算位置(self, 原图宽, 原图高, 水印宽, 水印高,
-                水平位置, 垂直位置, X偏移, Y偏移):
-        # 计算X偏移像素
-        X偏移像素 = int(原图宽 * (X偏移 / 100))
+    def calculate_position(self, original_width, original_height, watermark_width, watermark_height,
+                horizontal_position, vertical_pos, x_offset, y_offset):
+        # Calculate X offset pixels
+        x_offset_px = int(original_width * (x_offset / 100))
         
-        # 计算水平位置
-        if 水平位置 == "靠左":
-            x = X偏移像素
-        elif 水平位置 == "靠右":
-            x = 原图宽 - 水印宽 - X偏移像素
-        else:  # 居中
-            x = (原图宽 - 水印宽) // 2 + X偏移像素
+        # Calculate the horizontal position
+        if horizontal_position == "left_aligned":
+            x = x_offset_px
+        elif horizontal_position == "right_aligned":
+            x = original_width - watermark_width - x_offset_px
+        else:  # Centered
+            x = (original_width - watermark_width) // 2 + x_offset_px
         
-        # 计算Y偏移像素
-        Y偏移像素 = int(原图高 * (Y偏移 / 100))
+        # Calculate Y offset pixels
+        y_offset_px = int(original_height * (y_offset / 100))
         
-        # 计算垂直位置
-        if 垂直位置 == "靠上":
-            y = Y偏移像素
-        elif 垂直位置 == "靠下":
-            y = 原图高 - 水印高 - Y偏移像素
-        else:  # 居中
-            y = (原图高 - 水印高) // 2 + Y偏移像素
+        # Calculate vertical position
+        if vertical_pos == "top_aligned":
+            y = y_offset_px
+        elif vertical_pos == "bottom_aligned":
+            y = original_height - watermark_height - y_offset_px
+        else:  # Centered
+            y = (original_height - watermark_height) // 2 + y_offset_px
         
         return x, y
     
-    def 获取文字大小(self, 文字, 字体):
-        # 改进的文字尺寸计算方法，考虑基线偏移
-        临时图像 = Image.new('RGBA', (1000, 1000), (0, 0, 0, 0))  # 使用较大的临时图像
-        draw = ImageDraw.Draw(临时图像)
+    def get_text_size(self, text, font):
+        # Improved text size calculation method, considering baseline offset
+        temp_image = Image.new('RGBA', (1000, 1000), (0, 0, 0, 0))  # Use a larger temporary image
+        draw = ImageDraw.Draw(temp_image)
         
-        # 获取文本边界框
-        bbox = draw.textbbox((0, 0), 文字, font=字体)
+        # Get text bounding box
+        bbox = draw.textbbox((0, 0), text, font=font)
         left, top, right, bottom = bbox
         
-        # 计算文字实际宽高
-        文字宽 = right - left
-        文字高 = bottom - top
+        # Calculate the actual width and height of the text
+        text_width = right - left
+        text_height = bottom - top
         
-        # 计算基线偏移（文字实际顶部到绘制点的距离）
-        偏移_y = top
+        # Calculate the baseline offset (distance from the actual top of the text to the drawing point)
+        offset_y = top
         
-        return 文字宽, 文字高, 偏移_y
+        return text_width, text_height, offset_y
     
-    def 十六进制转RGBA(self, 十六进制颜色, 不透明度):
-        # 移除#号
-        十六进制颜色 = 十六进制颜色.lstrip('#')
-        # 解析RGB值
-        r = int(十六进制颜色[0:2], 16)
-        g = int(十六进制颜色[2:4], 16)
-        b = int(十六进制颜色[4:6], 16)
-        # 计算透明度
-        a = int(255 * (不透明度 / 100))
+    def hex_to_rgba(self, hex_color, opacity):
+        # Remove # symbol
+        hex_color = hex_color.lstrip('#')
+        # Parse RGB values
+        r = int(hex_color[0:2], 16)
+        g = int(hex_color[2:4], 16)
+        b = int(hex_color[4:6], 16)
+        # Calculate transparency
+        a = int(255 * (opacity / 100))
         return (r, g, b, a)
     
-    def 张量转PIL(self, 张量):
-        # 将ComfyUI的张量格式转换为PIL图像
-        if len(张量.shape) == 4:
-            张量 = 张量[0]  # 取第一个图像
-        img = 张量.cpu().numpy()
+    def tensor_to_pil(self, tensor):
+        # Convert ComfyUI tensor format to PIL image
+        if len(tensor.shape) == 4:
+            tensor = tensor[0]  # Take the first image
+        img = tensor.cpu().numpy()
         img = np.clip(img * 255.0, 0, 255).astype(np.uint8)
         img = Image.fromarray(img)
         return img
     
-    def PIL转张量(self, img):
-        # 将PIL图像转换为ComfyUI的张量格式
+    def pil_to_tensor(self, img):
+        # Convert PIL image to ComfyUI tensor format
         img_np = np.array(img).astype(np.float32) / 255.0
         if len(img_np.shape) == 3:
             img_np = img_np[None, ...]
         return torch.from_numpy(img_np)
 
-# 节点注册映射
+# Node registration mapping
 NODE_CLASS_MAPPINGS = {
-    "孤海-图像添加水印": 孤海_图像添加水印
+    "孤海-图像添加水印": guhai_add_watermark
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "孤海-图像添加水印": "孤海-图像添加水印"
+    "孤海-图像添加水印": "Goohai - add watermark to image"
 }

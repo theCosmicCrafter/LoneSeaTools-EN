@@ -1,7 +1,7 @@
 import { app } from "../../../scripts/app.js";
 
-// 比例与分辨率：控件按当前选择动态显隐，并在输出插槽名称前显示预计尺寸。
-// 计算逻辑与 nodes/比例与分辨率.py 保持一致。
+// Aspect ratio and resolution: controls dynamically show/hide based on current selection, and display estimated dimensions before output socket names.
+// Calculation logic is consistent with nodes/比例与分辨率.py.
 
 const RATIO_VALUES = {
     "1:1": [1, 1], "2:3": [2, 3], "3:2": [3, 2], "3:4": [3, 4],
@@ -10,7 +10,7 @@ const RATIO_VALUES = {
 };
 
 const MODE_VALUES = [
-    "固定长边", "固定短边", "固定宽度", "固定高度", "总像素", "长边（范围）",
+    "fix_long_edge", "fix_short_edge", "fixed_width", "fixed_height", "total_pixels", "Long Edge (Range)",
 ];
 
 function getWidget(node, name) {
@@ -23,7 +23,7 @@ function widgetValue(node, name, fallback) {
 }
 
 function connectedImageInfo(node) {
-    const input = node.inputs?.find((slot) => slot.name === "图像" || slot.label === "图像");
+    const input = node.inputs?.find((slot) => slot.name === "image" || slot.label === "image");
     if (!input || input.link == null || !node.graph?.links) {
         return { connected: false, size: null };
     }
@@ -43,26 +43,26 @@ function roundToMultiple(value, multiple) {
 }
 
 function estimateSize(node) {
-    const ratioName = String(widgetValue(node, "比例", "原始比例"));
-    const mode = String(widgetValue(node, "模式", "固定长边"));
-    const fixed = Number(widgetValue(node, "固定边像素", 1024));
-    const mp = Math.max(0.2, Number(widgetValue(node, "百万像素", 2.0)) || 2.0);
-    const minLong = Math.max(8, Math.trunc(Number(widgetValue(node, "长边最小", 512)) || 512));
-    const maxLong = Math.max(8, Math.trunc(Number(widgetValue(node, "长边最大", 2048)) || 2048));
-    const customW = Number(widgetValue(node, "自定宽度", 1024));
-    const customH = Number(widgetValue(node, "自定高度", 1024));
-    const multiple = Number(widgetValue(node, "倍数取整", 16));
+    const ratioName = String(widgetValue(node, "aspect_ratio", "original_ratio"));
+    const mode = String(widgetValue(node, "mode", "fix_long_edge"));
+    const fixed = Number(widgetValue(node, "fixed_edge_pixels", 1024));
+    const mp = Math.max(0.2, Number(widgetValue(node, "megapixels", 2.0)) || 2.0);
+    const minLong = Math.max(8, Math.trunc(Number(widgetValue(node, "min_long_edge", 512)) || 512));
+    const maxLong = Math.max(8, Math.trunc(Number(widgetValue(node, "max_long_edge", 2048)) || 2048));
+    const customW = Number(widgetValue(node, "custom_width", 1024));
+    const customH = Number(widgetValue(node, "custom_height", 1024));
+    const multiple = Number(widgetValue(node, "round_up_by_multiple", 16));
 
-    // “原始比例”时区分三种状态：没有连接图像、已连接且可读尺寸、
-    // 已连接但前端无法穿透中间节点读取尺寸。第三种不能伪显示 1:1。
-    const imageInfo = (ratioName === "原始比例" || mode === "长边（范围）")
+    // For “original_ratio”, distinguish three states: no image connected, connected with readable dimensions,
+    // Connected but frontend cannot penetrate intermediate nodes to read dimensions. The third case cannot pseudo-display 1:1.
+    const imageInfo = (ratioName === "original_ratio" || mode === "Long Edge (Range)")
         ? connectedImageInfo(node)
         : null;
-    if (mode === "长边（范围）" && !imageInfo?.connected) {
+    if (mode === "Long Edge (Range)" && !imageInfo?.connected) {
         return { width: null, height: null, ratio: null, unknown: true };
     }
-    if (ratioName === "原始比例" && imageInfo.connected && !imageInfo.size) {
-        if (mode !== "长边（范围）") {
+    if (ratioName === "original_ratio" && imageInfo.connected && !imageInfo.size) {
+        if (mode !== "Long Edge (Range)") {
             if (node._ghRatioResolutionExecutedSize) {
                 return { ...node._ghRatioResolutionExecutedSize };
             }
@@ -71,17 +71,17 @@ function estimateSize(node) {
     }
 
     let w, h;
-    if (ratioName === "自定义宽高") {
+    if (ratioName === "custom_w_h") {
         w = customW;
         h = customH;
     } else {
-        // 尽量从上游预览读取原图尺寸；无法读取时按后端无图像回退规则预览 1:1。
-        const pair = ratioName === "原始比例"
+        // Try to read original image dimensions from upstream previews; if unreadable, preview 1:1 according to backend no-image fallback rules.
+        const pair = ratioName === "original_ratio"
             ? (imageInfo.size || [1, 1])
             : (RATIO_VALUES[ratioName] || [1, 1]);
         const rw = pair[0];
         const rh = pair[1];
-        if (mode === "长边（范围）") {
+        if (mode === "Long Edge (Range)") {
             const originalLong = imageInfo.size
                 ? Math.max(imageInfo.size[0], imageInfo.size[1])
                 : 1536;
@@ -90,19 +90,19 @@ function estimateSize(node) {
             const targetLong = Math.min(Math.max(originalLong, lower), upper);
             const scale = targetLong / Math.max(rw, rh);
             w = rw * scale; h = rh * scale;
-        } else if (mode === "固定长边") {
+        } else if (mode === "fix_long_edge") {
             const scale = fixed / Math.max(rw, rh);
             w = rw * scale; h = rh * scale;
-        } else if (mode === "固定短边") {
+        } else if (mode === "fix_short_edge") {
             const scale = fixed / Math.min(rw, rh);
             w = rw * scale; h = rh * scale;
-        } else if (mode === "固定宽度") {
+        } else if (mode === "fixed_width") {
             w = fixed; h = fixed * rh / rw;
-        } else if (mode === "固定高度") {
+        } else if (mode === "fixed_height") {
             h = fixed; w = fixed * rw / rh;
-        } else if (mode === "总像素") {
-            // 与 ComfyUI 官方 Resolution Selector 一致：MP 按 1024²
-            // 计算目标面积，随后每条边按倍数就近取整。
+        } else if (mode === "total_pixels") {
+            // Consistent with ComfyUI official Resolution Selector: MP uses 1024²
+            // Calculate target area, then round each edge to nearest multiple.
             const area = mp * 1024 * 1024;
             const scale = Math.sqrt(area / (rw * rh));
             w = rw * scale;
@@ -113,7 +113,7 @@ function estimateSize(node) {
         }
     }
 
-    if (mode === "总像素" && ratioName !== "自定义宽高") {
+    if (mode === "total_pixels" && ratioName !== "custom_w_h") {
         w = roundToMultiple(w, multiple);
         h = roundToMultiple(h, multiple);
     } else {
@@ -125,8 +125,8 @@ function estimateSize(node) {
 
 function displaySize(node) {
     const estimated = estimateSize(node);
-    // 只有前端确实无法穿透中间节点读取图像尺寸时，才暂时沿用最近一次
-    // 后端执行结果；可实时计算的参数始终以当前控件值为准。
+    // Only when the frontend truly cannot penetrate intermediate nodes to read image dimensions, temporarily use the last known
+    // Backend execution results; parameters that can be calculated in real-time always use current control values.
     if (estimated?.unknown && node._ghRatioResolutionExecutedSize) {
         return { ...node._ghRatioResolutionExecutedSize };
     }
@@ -155,47 +155,47 @@ function setWidgetVisible(widget, visible) {
 }
 
 function updateNodeView(node) {
-    const ratioName = String(widgetValue(node, "比例", "原始比例"));
-    const mode = String(widgetValue(node, "模式", "固定长边"));
-    const isCustom = ratioName === "自定义宽高";
-    const isTotalPixels = mode === "总像素";
+    const ratioName = String(widgetValue(node, "aspect_ratio", "original_ratio"));
+    const mode = String(widgetValue(node, "mode", "fix_long_edge"));
+    const isCustom = ratioName === "custom_w_h";
+    const isTotalPixels = mode === "total_pixels";
     const imageInfo = connectedImageInfo(node);
     const canUseRange = imageInfo.connected && !isCustom;
-    const modeWidget = getWidget(node, "模式");
+    const modeWidget = getWidget(node, "mode");
 
-    // “长边（范围）”只在图像输入已连线且比例不是自定义宽高时显示。
-    // 保留原始选项数组，避免切换工作流后下拉选项被永久改写。
+    // "long_side (range)" is only displayed when an image input is connected and the aspect ratio is not custom width/height.
+    // Preserve the original options array to prevent dropdown options from being permanently overwritten after switching workflows.
     if (modeWidget) {
         if (!modeWidget._ghRatioResolutionAllModeValues) {
             modeWidget._ghRatioResolutionAllModeValues = [...MODE_VALUES];
         }
         const values = canUseRange
             ? modeWidget._ghRatioResolutionAllModeValues
-            : modeWidget._ghRatioResolutionAllModeValues.filter((value) => value !== "长边（范围）");
+            : modeWidget._ghRatioResolutionAllModeValues.filter((value) => value !== "Long Edge (Range)");
         modeWidget.options = modeWidget.options || {};
         modeWidget.options.values = [...values];
-        if (!canUseRange && modeWidget.value === "长边（范围）") {
-            modeWidget.value = "固定长边";
+        if (!canUseRange && modeWidget.value === "Long Edge (Range)") {
+            modeWidget.value = "fix_long_edge";
         }
     }
 
-    // 自定义宽高不需要模式、固定边像素或百万像素；
-    // 总像素只需要百万像素。
-    setWidgetVisible(getWidget(node, "模式"), !isCustom);
-    const isLongRange = canUseRange && mode === "长边（范围）";
-    setWidgetVisible(getWidget(node, "固定边像素"), !isCustom && !isTotalPixels && !isLongRange);
-    setWidgetVisible(getWidget(node, "百万像素"), !isCustom && isTotalPixels && !isLongRange);
-    setWidgetVisible(getWidget(node, "长边最小"), isLongRange);
-    setWidgetVisible(getWidget(node, "长边最大"), isLongRange);
-    setWidgetVisible(getWidget(node, "自定宽度"), isCustom);
-    setWidgetVisible(getWidget(node, "自定高度"), isCustom);
+    // Custom width/height does not need mode, fixed edge pixels, or megapixels;
+    // Total pixels only need megapixels.
+    setWidgetVisible(getWidget(node, "mode"), !isCustom);
+    const isLongRange = canUseRange && mode === "Long Edge (Range)";
+    setWidgetVisible(getWidget(node, "fixed_edge_pixels"), !isCustom && !isTotalPixels && !isLongRange);
+    setWidgetVisible(getWidget(node, "megapixels"), !isCustom && isTotalPixels && !isLongRange);
+    setWidgetVisible(getWidget(node, "min_long_edge"), isLongRange);
+    setWidgetVisible(getWidget(node, "max_long_edge"), isLongRange);
+    setWidgetVisible(getWidget(node, "custom_width"), isCustom);
+    setWidgetVisible(getWidget(node, "custom_height"), isCustom);
 
     const size = displaySize(node);
     updateOutputNames(node, size);
     node._ghRatioResolutionSize = size;
     scheduleNodes2DomRefresh();
-    // LiteGraph 旧版不会总是在 hidden 改变后自动重新计算节点高度。
-    // 重新计算尺寸，避免隐藏项留下空白区域。
+    // LiteGraph legacy versions do not always automatically recalculate node height after hidden changes.
+    // Recalculate dimensions to avoid blank areas left by hidden items.
     if (typeof node.computeSize === "function" && Array.isArray(node.size)) {
         const nextSize = node.computeSize();
         if (Array.isArray(nextSize) && nextSize.length >= 2) {
@@ -222,8 +222,8 @@ function applyExecutedSize(node, message) {
     const metadata = Array.isArray(output.ratio_resolution)
         ? output.ratio_resolution[0]
         : output.ratio_resolution;
-    const width = asNumber(metadata?.width ?? output.宽度 ?? output.width ?? output[2]);
-    const height = asNumber(metadata?.height ?? output.高度 ?? output.height ?? output[3]);
+    const width = asNumber(metadata?.width ?? output.width ?? output.width ?? output[2]);
+    const height = asNumber(metadata?.height ?? output.height ?? output.height ?? output[3]);
     if (width === null || height === null || width <= 0 || height <= 0) return;
 
     const size = { width: Math.round(width), height: Math.round(height), ratio: width / height, unknown: false, executed: true };
@@ -242,26 +242,26 @@ function invalidateExecutedSize(node) {
 function updateOutputNames(node, size) {
     const outputs = node.outputs || [];
     if (outputs[0]) {
-        outputs[0].name = "比例";
-        outputs[0].label = "比例";
+        outputs[0].name = "aspect_ratio";
+        outputs[0].label = "aspect_ratio";
     }
     if (outputs[1]) {
-        outputs[1].name = "宽度";
-        outputs[1].label = "宽度";
+        outputs[1].name = "width";
+        outputs[1].label = "width";
         outputs[1].color = outputs[1].color_on = outputs[1].color_off = "#2aa6c2";
     }
     if (outputs[2]) {
-        outputs[2].name = "高度";
-        outputs[2].label = "高度";
+        outputs[2].name = "height";
+        outputs[2].label = "height";
         outputs[2].color = outputs[2].color_on = outputs[2].color_off = "#2aa6c2";
     }
 }
 
-// LiteGraph 旧版和 Nodes 2.0 使用的是两套完全不同的输出标签渲染器：
-// 旧版走 canvas，Nodes 2.0 走 Vue DOM。输出名称保持稳定，数值由各自渲染层绘制。
+// LiteGraph legacy and Nodes 2.0 use two completely different output label renderers:
+// Legacy uses canvas, Nodes 2.0 uses Vue DOM. Output names remain stable, values are drawn by their respective rendering layers.
 function setLegacyOutputLabels(node, labelsOnly) {
     const outputs = node.outputs || [];
-    for (const [index, label] of [[1, "宽度"], [2, "高度"]]) {
+    for (const [index, label] of [[1, "width"], [2, "height"]]) {
         const output = outputs[index];
         if (!output) continue;
         output.name = label;
@@ -284,8 +284,8 @@ function outputLocalY(node, index) {
 function installGlobalOutputRenderer() {
     if (globalThis.__ghRatioResolutionDrawHooked) return;
     if (typeof LGraphCanvas === "undefined" || !LGraphCanvas.prototype?.drawNode) {
-        // 某些前端版本在扩展注册时还未完成 LiteGraph 初始化。
-        // 延迟重试，避免颜色覆盖钩子因为加载时序而失效。
+        // Some frontend versions have not completed LiteGraph initialization when extensions register.
+        // Delayed retry to prevent color override hooks from failing due to loading timing.
         if (!globalThis.__ghRatioResolutionDrawRetry) {
             globalThis.__ghRatioResolutionDrawRetry = true;
             let attempts = 0;
@@ -309,7 +309,7 @@ function installGlobalOutputRenderer() {
         const size = displaySize(node);
         node._ghRatioResolutionSize = size;
         updateOutputNames(node, size);
-        // 默认 canvas 绘制期间只显示一次灰色标签，再叠加数值。
+        // During default canvas drawing, only display gray label once, then overlay values.
         setLegacyOutputLabels(node, true);
         const result = originalDrawNode.call(this, node, ctx, ...args);
         setLegacyOutputLabels(node, false);
@@ -321,7 +321,7 @@ function installGlobalOutputRenderer() {
         ctx.save();
         ctx.textBaseline = "alphabetic";
         ctx.textAlign = "right";
-        for (const [index, value, label] of [[1, size.width, "宽度"], [2, size.height, "高度"]]) {
+        for (const [index, value, label] of [[1, size.width, "width"], [2, size.height, "height"]]) {
             const y = outputLocalY(node, index);
             if (!Number.isFinite(y)) continue;
 
@@ -386,8 +386,8 @@ function refreshNodes2OutputLabels() {
         const labels = root.querySelectorAll(".lg-slot--output .text-node-component-slot-text");
         for (const labelElement of labels) {
             const label = labelElement.textContent.trim();
-            if (label !== "宽度" && label !== "高度") continue;
-            const value = label === "宽度" ? size?.width : size?.height;
+            if (label !== "width" && label !== "height") continue;
+            const value = label === "width" ? size?.width : size?.height;
             const nativeSize = Number.parseFloat(getComputedStyle(labelElement).fontSize) || 14;
             labelElement.dataset.ghRatioResolutionLabel = "1";
             labelElement.dataset.ghRatioValue = size?.unknown ? "" : String(value ?? "");
@@ -490,8 +490,8 @@ app.registerExtension({
             return result;
         };
 
-        // 新版前端通常通过 API 的 executed 事件派发结果，兼容无法触发
-        // nodeType.onExecuted 的情况。
+        // New frontend usually dispatches results via API executed event, compatible with inability to trigger
+        // The case of nodeType.onExecuted.
         const api = globalThis.api;
         if (api?.addEventListener && !globalThis.__ghRatioResolutionExecutedListener) {
             globalThis.__ghRatioResolutionExecutedListener = true;

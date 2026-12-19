@@ -65,19 +65,19 @@ def describe(value, depth=0, seen=None):
     if isinstance(value, (Mapping, list, tuple, set)):
         seen = set() if seen is None else seen
         if id(value) in seen:
-            return "<循环引用>"
+            return "<Circular Reference>"
         if depth >= 3:
-            return f"{type(value).__name__}({len(value)} 项)"
+            return f"{type(value).__name__}({len(value)} items)"
         seen.add(id(value))
         lines = []
         entries = value.items() if isinstance(value, Mapping) else enumerate(value)
         for index, (key, item) in enumerate(entries):
             if index == 8:
-                lines.append(f"… 其余 {len(value) - 8} 项")
+                lines.append(f"… {len(value) - 8} other items")
                 break
             lines.append(f"{key}: {describe(item, depth + 1, seen)}")
         seen.remove(id(value))
-        return f"{type(value).__name__}({len(value)} 项)\n" + "\n".join(lines)
+        return f"{type(value).__name__}({len(value)} items)\n" + "\n".join(lines)
     cls = type(value)
     return f"{cls.__module__}.{cls.__qualname__}"
 
@@ -113,15 +113,15 @@ def temp_file(extension):
 
 def preview_images(value, kind):
     if not torch.is_tensor(value):
-        raise TypeError("图像/遮罩输入不是 Tensor")
+        raise TypeError("Image/mask input is not Tensor")
     if kind == "MASK":
         images = value.unsqueeze(0) if value.ndim == 2 else value
         if images.ndim != 3:
-            raise ValueError("遮罩应为 [B,H,W] 或 [H,W]")
+            raise ValueError("Mask Should Be [B,H,W] or [H,W]")
     else:
         images = value.unsqueeze(0) if value.ndim == 3 else value
         if images.ndim != 4 or images.shape[-1] not in (1, 3, 4):
-            raise ValueError("图像应为 [B,H,W,C]")
+            raise ValueError("Image should be [B,H,W,C]")
     results = []
     for image in images:
         i = 255. * image.cpu().numpy()
@@ -138,13 +138,13 @@ def preview_audio(value):
     waveform = value["waveform"]
     sample_rate = int(value["sample_rate"])
     if not torch.is_tensor(waveform) or sample_rate <= 0:
-        raise ValueError("音频需要有效的 waveform 和 sample_rate")
+        raise ValueError("Audio requires valid waveform and sample_rate")
     if waveform.ndim == 1:
         waveform = waveform[None, None, :]
     elif waveform.ndim == 2:
         waveform = waveform[None, ...]
     if waveform.ndim != 3:
-        raise ValueError("音频波形应为 [B,C,T]")
+        raise ValueError("Audio Waveform Should Be [B,C,T]")
     results = []
     for item in waveform:
         samples = item.detach().float().cpu().numpy().T
@@ -172,9 +172,9 @@ class GoohaiDisplayAny:
     RETURN_TYPES = (ANY,)
     RETURN_NAMES = ("Any",)
     FUNCTION = "display"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧 Goohai Toolbox/Logic"
     OUTPUT_NODE = True
-    DESCRIPTION = "展示并原样透传任意输入。有下游连接时按需执行，无下游连接时主动展示。"
+    DESCRIPTION = "Display and pass through any input as-is. Execute on-demand when downstream connections exist; actively display when no downstream connections exist."
 
     @classmethod
     def VALIDATE_INPUTS(cls, input_types):
@@ -200,18 +200,18 @@ class GoohaiDisplayAny:
                 Any.save_to(path, format=Types.VideoContainer.MP4, codec=Types.VideoCodec.H264)
                 payload["video"] = [reference]
             elif kind == "VIDEO":
-                payload["text"] += "\n该视频格式不支持直接预览，已保留原始数据透传。"
+                payload["text"] += "\nThis video format does not support direct preview; original data has been retained for passthrough."
         except InterruptProcessingException:
             raise
         except Exception as error:
             # Preview is optional; a failed media conversion must not block data flow.
-            logging.warning("[GoohaiTools] 展示任意 GH 预览失败: %s", error)
-            payload["text"] += f"\n预览失败（仍原样透传）：{error}"
+            logging.warning("[GoohaiTools] Failed to display any GH preview: %s", error)
+            payload["text"] += f"\nPreview failed (still passed through as-is): {error}"
         return {"ui": {"gh_display": [payload]}, "result": (Any,)}
 
 
 NODE_CLASS_MAPPINGS = {NODE_TYPE: GoohaiDisplayAny}
-NODE_DISPLAY_NAME_MAPPINGS = {NODE_TYPE: "展示任意 GH"}
+NODE_DISPLAY_NAME_MAPPINGS = {NODE_TYPE: "Display Any GH"}
 
 PromptServer.instance.add_on_prompt_handler(select_display_targets)
 

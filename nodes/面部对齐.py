@@ -11,28 +11,28 @@ try:
     import mediapipe as mp
     from packaging import version
     
-    # 检测mediapipe版本
+    # Detect mediapipe version
     mp_version = version.parse(mp.__version__)
     HAS_MEDIAPIPE = True
     
-    # 根据版本选择导入方式
+    # Select import method based on version
     if mp_version >= version.parse("0.10.30"):
         try:
             from mediapipe.tasks.python import vision
             from mediapipe import tasks
             USE_NEW_API = True
-            print(f"使用mediapipe新API (v{mp.__version__})")
+            print(f"Using mediapipe new API (v{mp.__version__})")
         except ImportError:
             USE_NEW_API = False
-            print(f"使用mediapipe旧API (v{mp.__version__})")
+            print(f"Using mediapipe old API (v{mp.__version__})")
     else:
         USE_NEW_API = False
-        print(f"使用mediapipe旧API (v{mp.__version__})")
+        print(f"Using mediapipe old API (v{mp.__version__})")
         
 except ImportError:
     HAS_MEDIAPIPE = False
     USE_NEW_API = False
-    print("警告: 未安装mediapipe，请运行: pip install mediapipe")
+    print("Warning: mediapipe not installed, please run: pip install mediapipe")
 
 class GuHaiFaceAlignment:
    
@@ -40,22 +40,22 @@ class GuHaiFaceAlignment:
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "目标图": ("IMAGE",),
-                "面部置信度": ("FLOAT", {"default": 0.3, "min": 0.0, "max": 1.0, "step": 0.1}),
-                "角度对齐": ("BOOLEAN", {"default": True}),
-                "填充模式": (["自定义颜色", "边框颜色"], {"default": "边框颜色"}),
+                "target_image": ("IMAGE",),
+                "face_confidence": ("FLOAT", {"default": 0.3, "min": 0.0, "max": 1.0, "step": 0.1}),
+                "angle_alignment": ("BOOLEAN", {"default": True}),
+                "fill_mode": (["custom_color", "border_color"], {"default": "border_color"}),
             },
             "optional": {
-                "参考图": ("IMAGE",),
-                "自定义填充色": ("GHCOLOR", {"default": "#364254"}),
+                "reference_image": ("IMAGE",),
+                "custom_fill_color": ("GHCOLOR", {"default": "#364254"}),
             }
         }
     
     RETURN_TYPES = ("IMAGE",)
-    RETURN_NAMES = ("图像",)
+    RETURN_NAMES = ("image",)
     FUNCTION = "align_faces"
-    CATEGORY = "💧孤海工具箱/证件照"
-    DESCRIPTION = "通过mediapipe检测人脸并进行面部对齐，自动适配mediapipe 0.10.21-和0.10.30+版本"
+    CATEGORY = "💧 Goohai Toolbox/ID Photo"
+    DESCRIPTION = "Detect faces via mediapipe and perform facial alignment, automatically adapting to mediapipe 0.10.21- and 0.10.30+ versions"
 
     def __init__(self):
         self.face_landmarker = None
@@ -71,21 +71,21 @@ class GuHaiFaceAlignment:
                 self.initialize_face_mesh()
 
     def _ensure_model_exists(self):
-        """确保模型文件存在，如果不存在则自动下载（仅新API需要）"""
+        """Ensure model file exists, auto-download if missing (only required for new API)"""
         if os.path.exists(self.model_path):
-            print(f"模型文件已存在: {self.model_path}")
+            print(f"Model file already exists: {self.model_path}")
             return True
         
-        print(f"模型文件不存在，开始下载到: {self.model_path}")
+        print(f"Model file does not exist, starting download to: {self.model_path}")
         
-        # 创建目录
+        # Create directory
         os.makedirs(os.path.dirname(self.model_path), exist_ok=True)
         
         try:
-            # 下载模型文件
+            # Download model file
             def progress_hook(count, block_size, total_size):
                 percent = int(count * block_size * 100 / total_size)
-                sys.stdout.write(f"\r下载进度: {percent}%")
+                sys.stdout.write(f"\rDownload progress: {percent}%")
                 sys.stdout.flush()
             
             urllib.request.urlretrieve(
@@ -93,23 +93,23 @@ class GuHaiFaceAlignment:
                 self.model_path,
                 progress_hook
             )
-            print(f"\n模型下载完成: {self.model_path}")
+            print(f"\nModel download completed: {self.model_path}")
             return True
             
         except Exception as e:
-            print(f"\n错误: 模型下载失败: {e}")
-            # 清理可能下载失败的文件
+            print(f"\nError: Model download failed: {e}")
+            # Clean up files that may have failed to download
             if os.path.exists(self.model_path):
                 os.remove(self.model_path)
             return False
 
     def initialize_face_landmarker(self):
-        """初始化FaceLandmarker（新API）"""
+        """Initialize FaceLandmarker (new API)"""
         if not HAS_MEDIAPIPE or not USE_NEW_API:
             return False
             
         if not os.path.exists(self.model_path):
-            print(f"错误: 模型文件不存在: {self.model_path}")
+            print(f"Error: Model file does not exist: {self.model_path}")
             return False
             
         try:
@@ -121,14 +121,14 @@ class GuHaiFaceAlignment:
                 num_faces=5
             )
             self.face_landmarker = vision.FaceLandmarker.create_from_options(options)
-            print(f"FaceLandmarker初始化成功（新API）")
+            print(f"FaceLandmarker initialized successfully (new API)")
             return True
         except Exception as e:
-            print(f"错误: 初始化FaceLandmarker失败: {e}")
+            print(f"Error: Failed to initialize FaceLandmarker: {e}")
             return False
 
     def initialize_face_mesh(self):
-        """初始化FaceMesh（旧API）"""
+        """Initialize FaceMesh (old API)"""
         if not HAS_MEDIAPIPE or USE_NEW_API:
             return False
             
@@ -140,14 +140,14 @@ class GuHaiFaceAlignment:
                 refine_landmarks=True,
                 min_detection_confidence=0.5
             )
-            print("FaceMesh初始化成功（旧API）")
+            print("FaceMesh Initialization Successful (Old API)")
             return True
         except Exception as e:
-            print(f"错误: 初始化FaceMesh失败: {e}")
+            print(f"Error: Failed to initialize FaceMesh: {e}")
             return False
 
     def calculate_polygon_area(self, points):
-        """使用鞋带公式计算多边形面积"""
+        """Calculate Polygon Area Using Shoelace Formula"""
         if len(points) < 3:
             return 0
         
@@ -160,12 +160,12 @@ class GuHaiFaceAlignment:
         return abs(area) / 2.0
 
     def calculate_distance_to_center(self, face_center, image_center):
-        """计算人脸中心点到图像中心的距离"""
+        """Calculate Distance from Face Center to Image Center"""
         return math.sqrt((face_center[0] - image_center[0])**2 + 
                         (face_center[1] - image_center[1])**2)
 
     def detect_face_new_api(self, image_np, confidence_threshold):
-        """使用新API（FaceLandmarker）检测人脸"""
+        """Detect faces using new API (FaceLandmarker)"""
         if not HAS_MEDIAPIPE or not USE_NEW_API or self.face_landmarker is None:
             return None
         
@@ -241,12 +241,12 @@ class GuHaiFaceAlignment:
                     return detected_faces[0]
                     
         except Exception as e:
-            print(f"新API人脸检测错误: {e}")
+            print(f"New API face detection error: {e}")
             
         return None
 
     def detect_face_old_api(self, image_np, confidence_threshold):
-        """使用旧API（FaceMesh）检测人脸"""
+        """Use Old API (FaceMesh) for Face Detection"""
         if not HAS_MEDIAPIPE or USE_NEW_API or self.face_mesh is None:
             return None
             
@@ -321,7 +321,7 @@ class GuHaiFaceAlignment:
         return None
 
     def detect_face_with_mesh(self, image_np, confidence_threshold):
-        """统一的人脸检测接口，根据版本自动选择API"""
+        """Unified face detection interface, auto-select API by version"""
         if not HAS_MEDIAPIPE:
             return None
         
@@ -331,10 +331,10 @@ class GuHaiFaceAlignment:
             return self.detect_face_old_api(image_np, confidence_threshold)
 
     def _extract_keypoints(self, all_points, x_min, y_min, width, height):
-        """提取关键点（两个版本通用）"""
+        """Extract Key Points (Compatible with Both Versions)"""
         keypoints = []
         
-        # 右眼中心
+        # Right eye center
         right_eye_indices = [362, 382, 381, 380, 374, 373, 390, 249, 263, 466, 388, 387, 386, 385, 384, 398]
         right_eye_points = [all_points[i] for i in right_eye_indices if i < len(all_points)]
         if right_eye_points:
@@ -344,7 +344,7 @@ class GuHaiFaceAlignment:
         else:
             keypoints.append((x_min + width // 4, y_min + height // 3))
         
-        # 左眼中心
+        # Left eye center
         left_eye_indices = [33, 7, 163, 144, 145, 153, 154, 155, 133, 173, 157, 158, 159, 160, 161, 246]
         left_eye_points = [all_points[i] for i in left_eye_indices if i < len(all_points)]
         if left_eye_points:
@@ -354,7 +354,7 @@ class GuHaiFaceAlignment:
         else:
             keypoints.append((x_min + 3 * width // 4, y_min + height // 3))
         
-        # 鼻尖
+        # Nose tip
         nose_indices = [1, 2, 98, 327, 4, 5, 195, 197, 6, 168]
         nose_points = [all_points[i] for i in nose_indices if i < len(all_points)]
         if nose_points:
@@ -367,10 +367,10 @@ class GuHaiFaceAlignment:
         return keypoints
 
     def calculate_rotation_angle(self, keypoints):
-        """根据眼睛关键点计算旋转角度（两个版本通用）"""
+        """Calculate rotation angle based on eye keypoints (common to both versions)"""
         if len(keypoints) >= 2:
-            left_eye = keypoints[1]  # 左眼
-            right_eye = keypoints[0]  # 右眼
+            left_eye = keypoints[1]  # left eye
+            right_eye = keypoints[0]  # Right eye
             
             dy = right_eye[1] - left_eye[1]
             dx = right_eye[0] - left_eye[0]
@@ -384,7 +384,7 @@ class GuHaiFaceAlignment:
         return 0
 
     def get_optimized_border_color(self, image_np):
-        """优化版边框颜色算法（两个版本通用）"""
+        """Optimized Border Color Algorithm (Compatible with Both Versions)"""
         h, w, _ = image_np.shape
         
         top_edge = image_np[0, :, :]
@@ -425,7 +425,7 @@ class GuHaiFaceAlignment:
         return (255, 255, 255)
 
     def parse_color(self, color_str):
-        """解析颜色字符串（两个版本通用）"""
+        """Parse Color String (Compatible with Both Versions)"""
         try:
             if color_str.startswith('#'):
                 hex_color = color_str.lstrip('#')
@@ -447,7 +447,7 @@ class GuHaiFaceAlignment:
         return (255, 255, 255)
 
     def create_expanded_canvas(self, image, target_size, fill_color=(255, 255, 255)):
-        """创建扩展画布（两个版本通用）"""
+        """Create extended canvas (compatible with both versions)"""
         original_w, original_h = image.size
         target_w, target_h = target_size
         
@@ -462,19 +462,19 @@ class GuHaiFaceAlignment:
         canvas.paste(image, (paste_x, paste_y))
         return canvas, paste_x, paste_y
 
-    def align_faces(self, 目标图, 面部置信度, 角度对齐, 填充模式, 参考图=None, 自定义填充色="#FFFFFF"):
-        """面部对齐主函数（两个版本通用）"""
+    def align_faces(self, target_image, face_confidence, angle_alignment, fill_mode, reference_image=None, custom_fill_color="#FFFFFF"):
+        """Face Alignment Main Function (Universal for Both Versions)"""
         if not HAS_MEDIAPIPE:
-            print("错误: mediapipe未安装，请先运行: pip install mediapipe")
-            return (目标图,)
+            print("Error: mediapipe not installed, please run: pip install mediapipe first")
+            return (target_image,)
         
-        print(f"使用mediapipe v{mp.__version__}，API类型: {'新' if USE_NEW_API else '旧'}")
+        print(f"Using mediapipe v{mp.__version__}, API type: {'New' if USE_NEW_API else 'Old'}")
         
-        # 转换目标图
-        if len(目标图.shape) == 4:
-            target_tensor = 目标图[0]
+        # Convert target image
+        if len(target_image.shape) == 4:
+            target_tensor = target_image[0]
         else:
-            target_tensor = 目标图
+            target_tensor = target_image
             
         target_np = (target_tensor.cpu().numpy() * 255.0).astype(np.uint8)
         if len(target_np.shape) == 3 and target_np.shape[2] == 3:
@@ -484,17 +484,17 @@ class GuHaiFaceAlignment:
             target_np_rgb = cv2.cvtColor(target_np, cv2.COLOR_BGR2RGB)
             target_np_bgr = target_np
         
-        # 检测目标图人脸
-        target_face = self.detect_face_with_mesh(target_np_bgr, 面部置信度)
+        # Detect target image face
+        target_face = self.detect_face_with_mesh(target_np_bgr, face_confidence)
         
-        has_reference = 参考图 is not None and len(参考图) > 0
+        has_reference = reference_image is not None and len(reference_image) > 0
         reference_face = None
         
         if has_reference:
-            if len(参考图.shape) == 4:
-                reference_tensor = 参考图[0]
+            if len(reference_image.shape) == 4:
+                reference_tensor = reference_image[0]
             else:
-                reference_tensor = 参考图
+                reference_tensor = reference_image
                 
             reference_np = (reference_tensor.cpu().numpy() * 255.0).astype(np.uint8)
             if len(reference_np.shape) == 3 and reference_np.shape[2] == 3:
@@ -504,9 +504,9 @@ class GuHaiFaceAlignment:
                 reference_np_rgb = cv2.cvtColor(reference_np, cv2.COLOR_BGR2RGB)
                 reference_np_bgr = reference_np
             
-            reference_face = self.detect_face_with_mesh(reference_np_bgr, 面部置信度)
+            reference_face = self.detect_face_with_mesh(reference_np_bgr, face_confidence)
         
-        # 情况A: 有参考图且检测到人脸
+        # Case A: Reference image exists and face detected
         if has_reference and reference_face is not None and target_face is not None:
             ref_h, ref_w, _ = reference_np_bgr.shape
             
@@ -538,7 +538,7 @@ class GuHaiFaceAlignment:
             scaled_center_y = target_center_y * scale_factor
             
             rotation_angle = 0
-            if 角度对齐:
+            if angle_alignment:
                 target_angle = self.calculate_rotation_angle(target_face["keypoints"])
                 reference_angle = self.calculate_rotation_angle(reference_face["keypoints"])
                 
@@ -553,8 +553,8 @@ class GuHaiFaceAlignment:
             diagonal = int(math.sqrt(new_width**2 + new_height**2))
             expanded_size = max(ref_w, ref_h, diagonal) * 2
             
-            if 填充模式 == "自定义颜色":
-                fill_color = self.parse_color(自定义填充色)
+            if fill_mode == "custom_color":
+                fill_color = self.parse_color(custom_fill_color)
             else:
                 fill_color = self.get_optimized_border_color(target_np_rgb)
             
@@ -592,8 +592,8 @@ class GuHaiFaceAlignment:
             result_canvas = expanded_canvas_rotated.crop((crop_x, crop_y, crop_x + ref_w, crop_y + ref_h))
             
             if result_canvas.mode == 'RGBA':
-                if 填充模式 == "自定义颜色":
-                    bg_color = self.parse_color(自定义填充色)
+                if fill_mode == "custom_color":
+                    bg_color = self.parse_color(custom_fill_color)
                 else:
                     bg_color = self.get_optimized_border_color(target_np_rgb)
                 
@@ -606,8 +606,8 @@ class GuHaiFaceAlignment:
             
             return (result_tensor,)
         
-        # 情况B: 没有参考图，但目标图检测到人脸且角度对齐开启
-        elif target_face is not None and 角度对齐:
+        # Case B: No reference image, but target image has detected face and angle alignment is enabled
+        elif target_face is not None and angle_alignment:
             target_pil = Image.fromarray(target_np_rgb)
             original_w, original_h = target_pil.size
             
@@ -617,8 +617,8 @@ class GuHaiFaceAlignment:
                 center_x = original_w / 2
                 center_y = original_h / 2
                 
-                if 填充模式 == "自定义颜色":
-                    fill_color = self.parse_color(自定义填充色)
+                if fill_mode == "custom_color":
+                    fill_color = self.parse_color(custom_fill_color)
                 else:
                     fill_color = self.get_optimized_border_color(target_np_rgb)
                 
@@ -630,8 +630,8 @@ class GuHaiFaceAlignment:
                     fillcolor=fill_color
                 )
                 
-                if 填充模式 == "自定义颜色":
-                    result_bg_color = self.parse_color(自定义填充色)
+                if fill_mode == "custom_color":
+                    result_bg_color = self.parse_color(custom_fill_color)
                 else:
                     result_bg_color = self.get_optimized_border_color(target_np_rgb)
                 
@@ -643,20 +643,20 @@ class GuHaiFaceAlignment:
                 
                 return (result_tensor,)
             else:
-                return (目标图,)
+                return (target_image,)
         
-        # 其他情况：直接返回目标图
-        if len(目标图.shape) == 3:
-            return (目标图.unsqueeze(0),)
+        # Other cases: directly return target image
+        if len(target_image.shape) == 3:
+            return (target_image.unsqueeze(0),)
         else:
-            return (目标图,)
+            return (target_image,)
 
 
-# 节点注册
+# Node registration
 NODE_CLASS_MAPPINGS = {
     "GuHai_FaceAlignment": GuHaiFaceAlignment
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GuHai_FaceAlignment": "孤海-面部对齐"
+    "GuHai_FaceAlignment": "Goohai - Face Alignment"
 }

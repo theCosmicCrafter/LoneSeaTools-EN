@@ -1,10 +1,10 @@
 import { app } from "/scripts/app.js";
 import { api } from "/scripts/api.js";
 
-const NODE_TYPE = "孤海外补画板可视化";
+const NODE_TYPE = "goohai_outpainting_canvas_visualization";
 const W = "gh_outpaint_visual";
-const RATIOS = ["自由比例", "原始比例", "1:1", "2:3", "3:2", "3:4", "4:3", "5:7", "9:16", "16:9", "21:9", "1:2", "2:1"];
-const SIDES = { left: "左", right: "右", top: "上", bottom: "下" };
+const RATIOS = ["Free ratio", "original_ratio", "1:1", "2:3", "3:2", "3:4", "4:3", "5:7", "9:16", "16:9", "21:9", "1:2", "2:1"];
+const SIDES = { left: "left", right: "right", top: "top", bottom: "bottom" };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const loaderSubscriptions = new WeakMap();
 const graphSubscriptions = new WeakMap();
@@ -51,7 +51,7 @@ function subscribeLoader(loader, notify) {
     let subscription = loaderSubscriptions.get(loader);
     if (!subscription) {
         subscription = { listeners: new Set(), hooks: [] };
-        const widgets = loader.widgets?.filter((item) => ["image", "图像", "image_type", "crop"].includes(item.name)) || [];
+        const widgets = loader.widgets?.filter((item) => ["image", "image", "image_type", "crop"].includes(item.name)) || [];
         let pending = false;
         const changed = () => {
             if (pending) return;
@@ -116,7 +116,7 @@ function loaderCrop(node, image, type = null) {
 }
 
 function loaderInfo(node) {
-    const input = node.inputs?.find((item) => item.name === "图像" || item.name === "image");
+    const input = node.inputs?.find((item) => item.name === "image" || item.name === "image");
     const link = input?.link ?? input?.links?.[0];
     const origin = link != null ? app.graph?.getLink?.(link)?.origin_id : null;
     const upstream = origin != null ? app.graph?.getNodeById?.(origin) : null;
@@ -127,14 +127,14 @@ function loaderInfo(node) {
         const value = widget?.value;
         const crop = loaderCrop(upstream, value, type);
         return { node: upstream, widget, crop, key: `ghil|${type}|${value}|${JSON.stringify(crop)}`, url: null,
-            selection: type && type !== "无" && value ? new URLSearchParams({ type, image: value }) : null };
+            selection: type && type !== "none" && value ? new URLSearchParams({ type, image: value }) : null };
     }
     const isLoader = ["LoadImage", "LoadImageGoohai", "LoadImageOutput"].includes(upstream.type)
         || ["LoadImage", "LoadImageGoohai", "LoadImageOutput"].includes(upstream.comfyClass);
     if (!isLoader) return null;
-    const widget = upstream.widgets?.find((item) => ["image", "图像"].includes(item.name));
+    const widget = upstream.widgets?.find((item) => ["image", "image"].includes(item.name));
     const value = widget?.value;
-    if (!value || value === "无") return { node: upstream, widget, key: "", url: null };
+    if (!value || value === "none") return { node: upstream, widget, key: "", url: null };
     let raw = String(value).replaceAll("\\", "/");
     const annotated = raw.match(/\[(input|output|temp)\]\s*$/);
     const type = annotated?.[1] || "input";
@@ -158,7 +158,7 @@ async function loaderFor(node) {
     if (!info?.selection) return info?.url || null;
     const response = await api.fetchApi(`/ghil/selection?${info.selection}`);
     const selected = await response.json();
-    if (!response.ok) throw new Error(selected.error || "读取图库图像失败");
+    if (!response.ok) throw new Error(selected.error || "Failed to read gallery image");
     if (selected.url) return api.apiURL(selected.url);
     // Uploaded gallery images use the regular ComfyUI input image store.
     let raw = info.widget.value.replaceAll("\\", "/");
@@ -171,9 +171,9 @@ async function loaderFor(node) {
 async function loadUpstreamPreview(node, receive, setStatus, signal) {
     const { output } = await app.graphToPrompt();
     signal.throwIfAborted();
-    const imageInput = output[String(node.id)]?.inputs?.["图像"];
+    const imageInput = output[String(node.id)]?.inputs?.["image"];
     if (!Array.isArray(imageInput) || imageInput.length !== 2 || !output[String(imageInput[0])]) {
-        throw new Error("请先连接有效的上游图像输出");
+        throw new Error("Please connect a valid upstream image output first");
     }
     // Build a separate prompt containing only the selected image's ancestors.
     // Neither this outpaint node nor any of its downstream branches is submitted.
@@ -182,7 +182,7 @@ async function loadUpstreamPreview(node, receive, setStatus, signal) {
         id = String(id);
         if (prompt[id]) return;
         const entry = output[id];
-        if (!entry) throw new Error(`找不到上游节点 ${id}`);
+        if (!entry) throw new Error(`Upstream node not found ${id}`);
         prompt[id] = entry;
         for (const value of Object.values(entry.inputs || {})) {
             if (Array.isArray(value) && value.length === 2 && typeof value[0] === "string" && Number.isInteger(value[1]) && output[value[0]]) include(value[0]);
@@ -217,16 +217,16 @@ async function loadUpstreamPreview(node, receive, setStatus, signal) {
         // A single history read also covers cached preview outputs; no polling.
         try {
             const response = await api.fetchApi(`/history/${encodeURIComponent(promptId)}`, { signal });
-            if (!response.ok) throw new Error("读取上游预览结果失败");
+            if (!response.ok) throw new Error("Failed to read upstream preview result");
             const history = await response.json();
             const images = history[promptId]?.outputs?.[target]?.images;
-            if (!images?.length) throw new Error("上游没有返回可预览图像");
+            if (!images?.length) throw new Error("No Preview Image Returned by Upstream");
             await deliver(images);
         } catch (error) { cleanup(); if (!signal.aborted) setStatus(error.message); }
     });
     for (const type of ["execution_error", "execution_interrupted"]) listen(type, (event) => {
         if (event.detail?.prompt_id !== promptId) return;
-        cleanup(); setStatus(event.detail?.exception_message || "上游执行已中断");
+        cleanup(); setStatus(event.detail?.exception_message || "Upstream Execution Interrupted");
     });
     try {
         const response = await api.fetchApi("/prompt", {
@@ -234,7 +234,7 @@ async function loadUpstreamPreview(node, receive, setStatus, signal) {
             body: JSON.stringify({ prompt, client_id: api.clientId, partial_execution_targets: [target] }),
         });
         const result = await response.json();
-        if (!response.ok || result.error) throw new Error(result.error?.message || "上游预览任务提交失败");
+        if (!response.ok || result.error) throw new Error(result.error?.message || "Upstream Preview Task Submission Failed");
         promptId = result.prompt_id;
     } catch (error) { cleanup(); throw error; }
     return cleanup;
@@ -262,11 +262,11 @@ function createPreview(node) {
     root.style.cssText = "width:100%;height:100%;min-height:0;box-sizing:border-box;color:#ddd;font:12px sans-serif;user-select:none;display:flex;flex-direction:column;";
     const bar = document.createElement("div");
     bar.style.cssText = "display:flex;flex:0 0 auto;gap:6px;align-items:center;padding:4px 0;";
-    const load = document.createElement("button"); load.textContent = "加载"; load.type = "button";
-    const reset = document.createElement("button"); reset.textContent = "复位"; reset.type = "button";
+    const load = document.createElement("button"); load.textContent = "Load"; load.type = "button";
+    const reset = document.createElement("button"); reset.textContent = "Reset"; reset.type = "button";
     const ratio = document.createElement("select");
-    ratio.title = "扩展后图像比例";
-    ratio.setAttribute("aria-label", "扩展后图像比例");
+    ratio.title = "Expanded Image Aspect Ratio";
+    ratio.setAttribute("aria-label", "Expanded Image Aspect Ratio");
     for (const label of RATIOS) { const option = document.createElement("option"); option.value = label; option.textContent = label; ratio.append(option); }
     ratio.style.cssText = "max-width:100px;background:#30343c;color:#ddd;border:1px solid #59616d;border-radius:3px;padding:3px;";
     for (const button of [load, reset]) {
@@ -344,10 +344,10 @@ function createPreview(node) {
     window.addEventListener("resize", scheduleDisplayRefresh);
     document.addEventListener("visibilitychange", scheduleDisplayRefresh);
     const internalWidget = (name) => node.widgets?.find((item) => item.name === name);
-    ratio.value = internalWidget("gh_visual_ratio")?.value || "自由比例";
+    ratio.value = internalWidget("gh_visual_ratio")?.value || "Free ratio";
     function signature() {
         return [state.image?.naturalWidth || 0, state.image?.naturalHeight || 0,
-            internalWidget("单位")?.value || "像素", ...Object.values(SIDES).map((name) => numberWidget(node, name)?.value || 0)];
+            internalWidget("unit")?.value || "px", ...Object.values(SIDES).map((name) => numberWidget(node, name)?.value || 0)];
     }
     function exactPads() {
         try {
@@ -360,10 +360,10 @@ function createPreview(node) {
     }
 
     function current() {
-        const unit = node.widgets?.find((item) => item.name === "单位")?.value || "像素";
+        const unit = node.widgets?.find((item) => item.name === "unit")?.value || "px";
         const iw = state.image?.naturalWidth || state.image?.width || 0;
         const ih = state.image?.naturalHeight || state.image?.height || 0;
-        for (const [key, label] of Object.entries({ left: "左", right: "右", top: "上", bottom: "下" })) {
+        for (const [key, label] of Object.entries({ left: "left", right: "right", top: "top", bottom: "bottom" })) {
             const rawWidget = node.widgets?.find((item) => item.name === label);
             const rawNumber = Number(rawWidget?.value);
             const raw = Number.isFinite(rawNumber) ? rawNumber : 0;
@@ -371,7 +371,7 @@ function createPreview(node) {
                 rawWidget.value = 0;
                 rawWidget.callback?.(0);
             }
-            state.values[key] = unit === "百分比"
+            state.values[key] = unit === "percent"
                 ? Math.trunc((key === "left" || key === "right" ? iw : ih) * raw / 100)
                 : Math.trunc(raw);
             if (!Number.isFinite(state.values[key])) {
@@ -396,9 +396,9 @@ function createPreview(node) {
             }
         }
         values = limitCrops(values, iw, ih);
-        const selected = internalWidget("gh_visual_ratio")?.value || "自由比例";
-        if (!RATIOS.includes(selected) || selected === "自由比例") return { ...values };
-        let [rw, rh] = selected === "原始比例" ? [iw, ih] : selected.split(":").map(Number);
+        const selected = internalWidget("gh_visual_ratio")?.value || "Free ratio";
+        if (!RATIOS.includes(selected) || selected === "Free ratio") return { ...values };
+        let [rw, rh] = selected === "original_ratio" ? [iw, ih] : selected.split(":").map(Number);
         const gcd = (a, b) => b ? gcd(b, a % b) : a;
         const divisor = gcd(rw, rh); rw /= divisor; rh /= divisor;
         const horizontal = edges.some((key) => key === "left" || key === "right");
@@ -413,8 +413,8 @@ function createPreview(node) {
         const minimumH = edges.length ? Math.ceil(ih * 0.1)
             + (vertical && !symmetric ? Math.max(0, edges.includes("top") ? values.bottom : values.top) : 0) : croppedH;
         let factor = Math.max(minimumW / rw, minimumH / rh, desired);
-        if (selected !== "原始比例") factor = Math.ceil(factor);
-        if (symmetric && selected !== "原始比例") {
+        if (selected !== "original_ratio") factor = Math.ceil(factor);
+        if (symmetric && selected !== "original_ratio") {
             // Prefer dimensions with even total padding, when integer pixels and
             // the selected ratio permit exact opposite-side equality.
             const evenPads = (value) => (value * rw - iw) % 2 === 0 && (value * rh - ih) % 2 === 0;
@@ -453,10 +453,10 @@ function createPreview(node) {
     function enforce(edges = []) {
         if (state.writing || !state.image) return;
         state.fixedOutput = null;
-        ratio.value = internalWidget("gh_visual_ratio")?.value || "自由比例";
+        ratio.value = internalWidget("gh_visual_ratio")?.value || "Free ratio";
         const symmetric = !!state.shiftKey && edges.length > 0;
         const values = current();
-        if (ratio.value !== "自由比例" || symmetric || Object.keys(SIDES).some((key) => values[key] !== state.values[key])) {
+        if (ratio.value !== "Free ratio" || symmetric || Object.keys(SIDES).some((key) => values[key] !== state.values[key])) {
             writePads(constrain(values, state.image.naturalWidth, state.image.naturalHeight, edges, symmetric), !edges.length && translatedLayout());
         }
         draw();
@@ -470,19 +470,19 @@ function createPreview(node) {
         enforce();
     });
     function setExtension(nodeName, pixels, base) {
-        const unit = node.widgets?.find((item) => item.name === "单位")?.value || "像素";
-        const value = unit === "百分比" ? Math.round(pixels * 100 / Math.max(1, base)) : pixels;
+        const unit = node.widgets?.find((item) => item.name === "unit")?.value || "px";
+        const value = unit === "percent" ? Math.round(pixels * 100 / Math.max(1, base)) : pixels;
         setNumber(node, nodeName, value);
     }
     function outpaintColor() {
-        const value = node.widgets?.find((item) => item.name === "外补颜色")?.value;
+        const value = node.widgets?.find((item) => item.name === "pad_color")?.value;
         return /^#[0-9a-f]{6}$/i.test(String(value || "")) ? value : "#808080";
     }
     function outputGeometry(iw, ih, values) {
         const v = constrain(values, iw, ih);
         const totalW = iw + v.left + v.right, totalH = ih + v.top + v.bottom;
-        const maximum = numberWidget(node, "最大输出长边")?.value || 0;
-        const multiple = numberWidget(node, "整除数")?.value || 0;
+        const maximum = numberWidget(node, "maximum_output_long_edge")?.value || 0;
+        const multiple = numberWidget(node, "divisor")?.value || 0;
         let scale = maximum > 0 ? Math.min(1, maximum / Math.max(totalW, totalH)) : 1;
         const horizontal = v.left > 0 || v.right > 0, vertical = v.top > 0 || v.bottom > 0;
         if (multiple > 0 && horizontal !== vertical) {
@@ -522,7 +522,7 @@ function createPreview(node) {
         ctx.imageSmoothingEnabled = true;
         ctx.imageSmoothingQuality = "high";
         const values = current(); const img = state.image;
-        if (!img) { state.layout = null; ctx.fillStyle = "#9aa4af"; ctx.textAlign = "center"; ctx.fillText("连接加载图像节点后自动显示，或点击“加载”", rect.width / 2, rect.height / 2); info.textContent = "未加载图像"; return; }
+        if (!img) { state.layout = null; ctx.fillStyle = "#9aa4af"; ctx.textAlign = "center"; ctx.fillText("Automatically displayed after connecting the image loading node, or click 'Load'", rect.width / 2, rect.height / 2); info.textContent = "Image not loaded"; return; }
         const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
         const v = outputGeometry(iw, ih, values);
         const { totalW, totalH } = v;
@@ -583,7 +583,7 @@ function createPreview(node) {
             top: (sourceTop - bounds.top) / p.scale,
             bottom: (bounds.bottom - sourceTop) / p.scale - p.ih,
         };
-        const percent = internalWidget("单位")?.value === "百分比";
+        const percent = internalWidget("unit")?.value === "percent";
         const cx = (bounds.left + bounds.right) / 2, cy = (bounds.top + bounds.bottom) / 2;
         ctx.save();
         ctx.font = "10px sans-serif";
@@ -729,7 +729,7 @@ function createPreview(node) {
         const scale = state.dragOrigin?.scale || p.scale;
         const initial = state.dragOrigin?.values || current();
         const selected = internalWidget("gh_visual_ratio")?.value;
-        if (!RATIOS.includes(selected) || selected === "自由比例") {
+        if (!RATIOS.includes(selected) || selected === "Free ratio") {
             const snapped = new Set();
             for (const side of edges) {
                 const threshold = state.snappedSides?.has(side) ? 14 : 6;
@@ -918,7 +918,7 @@ function createPreview(node) {
                 await setImage(null); return;
             }
         } catch (error) { if (!state.disposed) info.textContent = error.message; return; }
-        load.disabled = true; info.textContent = "正在加载上游图像…";
+        load.disabled = true; info.textContent = "Loading upstream images...";
         state.cancelPreview?.();
         const controller = new AbortController();
         state.previewController?.abort();
@@ -966,7 +966,7 @@ function createPreview(node) {
                 }
                 resolve();
             };
-            img.onerror = () => { finish(); reject(new Error("图像预览加载失败")); };
+            img.onerror = () => { finish(); reject(new Error("Image preview load failed")); };
             img.src = src;
         });
     }
@@ -1025,7 +1025,7 @@ function createPreview(node) {
     patchLoaderEvents(loaderInfo(node)?.node);
     const original = node.onConnectionsChange; node.onConnectionsChange = function (type, index) {
         const result = original?.apply(this, arguments);
-        if (type !== 1 || !["图像", "image"].includes(this.inputs?.[index]?.name)) return result;
+        if (type !== 1 || !["image", "image"].includes(this.inputs?.[index]?.name)) return result;
         state.cancelPreview?.(); state.cancelPreview = null; load.disabled = false;
         state.previewController?.abort();
         state.upstreamPreviewUrl = null;
@@ -1069,18 +1069,18 @@ function createPreview(node) {
         if (state.writing) return result;
         state.observeLoader();
         const side = Object.keys(SIDES).find((key) => SIDES[key] === name);
-        if (side || name === "单位") enforce(side ? [side] : []);
+        if (side || name === "unit") enforce(side ? [side] : []);
         else draw();
         return result;
     };
-    for (const [key, name] of [...Object.entries(SIDES), [null, "单位"], [null, "整除数"], [null, "最大输出长边"]]) {
+    for (const [key, name] of [...Object.entries(SIDES), [null, "unit"], [null, "divisor"], [null, "maximum_output_long_edge"]]) {
         const input = internalWidget(name);
         if (!input) continue;
         const callback = input.callback;
         input.callback = function () {
             const result = callback?.apply(this, arguments);
             if (!state.writing) {
-                if (key || name === "单位") enforce(key ? [key] : []);
+                if (key || name === "unit") enforce(key ? [key] : []);
                 else draw();
             }
             return result;
@@ -1088,7 +1088,7 @@ function createPreview(node) {
     }
     state.restore = () => {
         const saved = internalWidget("gh_visual_ratio")?.value;
-        ratio.value = RATIOS.includes(saved) ? saved : node.properties?.gh_visual_ratio || "自由比例";
+        ratio.value = RATIOS.includes(saved) ? saved : node.properties?.gh_visual_ratio || "Free ratio";
         internalWidget("gh_visual_ratio").value = ratio.value;
         state.refresh();
         scheduleDisplayRefresh();

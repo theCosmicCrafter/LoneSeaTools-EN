@@ -34,16 +34,16 @@ app.registerExtension({
         const originalConnections = nodeType.prototype.onConnectionsChange;
         nodeType.prototype.onConnectionsChange = function (type, index, connected, linkInfo) {
             originalConnections?.apply(this, arguments);
-            // LiteGraph 触发本事件时，graph.links 可能尚未完成写入。
+            // When LiteGraph triggers this event, graph.links may not have finished writing yet.
             requestAnimationFrame(() => this._ghSyncAnyType?.());
         };
 
         nodeType.prototype._ghSyncAnyType = function () {
-            // 旧版脚本曾修改 input.name，刷新后 ComfyUI 会按后端定义再补一个
-            // “Any”输入。优先保留已连接的插槽，并移除其余重复插槽。
+            // Legacy scripts modified input.name; after refresh, ComfyUI will add another one based on backend definition
+            // “Any” input. Prioritize keeping connected sockets and remove other duplicate sockets.
             const aliases = new Set([
-                "Any", "图像", "遮罩", "音频", "视频", "模型", "CLIP", "VAE",
-                "字符串", "条件", "Latent", "整数", "浮点", "布尔"
+                "Any", "image", "mask", "Audio", "Video", "Model", "CLIP", "VAE",
+                "string", "Condition", "Latent", "int", "float", "bool"
             ]);
             const candidates = (this.inputs || [])
                 .map((slot, index) => ({ slot, index }))
@@ -65,10 +65,10 @@ app.registerExtension({
             }
             this._ghAnyType = detected;
             const labelMap = {
-                IMAGE: "图像", MASK: "遮罩", AUDIO: "音频", VIDEO: "视频",
-                MODEL: "模型", CLIP: "CLIP", VAE: "VAE", STRING: "字符串",
-                CONDITIONING: "条件", LATENT: "Latent", INT: "整数", FLOAT: "浮点",
-                BOOLEAN: "布尔", ANY: "Any"
+                IMAGE: "image", MASK: "mask", AUDIO: "Audio", VIDEO: "Video",
+                MODEL: "Model", CLIP: "CLIP", VAE: "VAE", STRING: "string",
+                CONDITIONING: "Condition", LATENT: "Latent", INT: "int", FLOAT: "float",
+                BOOLEAN: "bool", ANY: "Any"
             };
             const label = labelMap[detected] || detected;
             if (input) {
