@@ -21,7 +21,7 @@ class GoohaiAnySwitch:
     RETURN_TYPES = (ANY,)
     RETURN_NAMES = ("any",)
     FUNCTION = "switch"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧Goohai Toolbox/Logic"
     @classmethod
     def VALIDATE_INPUTS(cls, input_types): return True
     @staticmethod
@@ -35,7 +35,7 @@ class GoohaiAnySwitch:
         return False
     def switch(self, gh_input_type="ANY", **kwargs):
         # ComfyUI may submit the current frontend slot names (for example
-        # "图像_1") instead of the original INPUT_TYPES names ("any_01").
+        # "image_1") instead of the original INPUT_TYPES names ("any_01").
         # Recover the stable slot index from the numeric suffix so dynamic
         # labels do not change input priority or make connected values vanish.
         indexed_values = {}
@@ -56,13 +56,13 @@ class GoohaiAnySwitch:
             elif isinstance(v, dict) and "samples" in v: types.append("LATENT")
             else: types.append(type(v).__name__)
         if len(set(types)) > 1:
-            raise RuntimeError(f"任意切换 GH：输入类型不一致：{', '.join(types)}")
+            raise RuntimeError(f"Any Switch GH: inconsistent input types: {', '.join(types)}")
         for v in values:
             if not self._empty(v): return (v,)
-        raise RuntimeError("任意切换 GH：所有输入均为空，无法输出。")
+        raise RuntimeError("Any Switch GH: all inputs are empty — nothing to output.")
 
 NODE_CLASS_MAPPINGS = {"GoohaiAnySwitch": GoohaiAnySwitch}
-NODE_DISPLAY_NAME_MAPPINGS = {"GoohaiAnySwitch": "任意切换 GH"}
+NODE_DISPLAY_NAME_MAPPINGS = {"GoohaiAnySwitch": "Any Switch GH"}
 
 
 

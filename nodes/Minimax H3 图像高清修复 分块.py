@@ -23,7 +23,7 @@ from server import PromptServer
 
 OVERLAP = 256
 FEATHER = 96
-COLOR_METHODS = ["无", "wavelet", "lab", "adain", "mkl"]
+COLOR_METHODS = ["none", "wavelet", "lab", "adain", "mkl"]
 H3TileConditions = io.Custom("GH_H3_TILE_CONDITIONS")
 H3RepairedTiles = io.Custom("GH_H3_REPAIRED_TILES")
 
@@ -76,7 +76,7 @@ def _tile_plan(width, height, output_long_edge, tile_size):
     xs, ys = _plan_tiles(output_width, output_height, tile_size)
 
     text = (
-        f"输出 {output_width}×{output_height} | 分块 {xs[0][1]}×{ys[0][1]} | {len(ys)}行×{len(xs)}列"
+        f"output {output_width}x{output_height} | tiles {xs[0][1]}x{ys[0][1]} | {len(ys)} rows x {len(xs)} cols"
     )
     return output_width, output_height, xs, ys, text
 
@@ -87,10 +87,10 @@ async def preview_tile_plan(request):
     try:
         width, height, long_edge, tile_size = (int(data[key]) for key in ("width", "height", "output_long_edge", "tile_size"))
         if min(width, height) < 1 or not 2048 <= long_edge <= 12800 or not 1536 <= tile_size <= 4096:
-            raise ValueError("尺寸超出支持范围")
+            raise ValueError("Size out of supported range")
         _, _, xs, ys, text = _tile_plan(width, height, long_edge, tile_size)
     except (KeyError, TypeError, ValueError, OverflowError):
-        return web.json_response({"error": "无法计算分块，请检查图像及尺寸。"}, status=400)
+        return web.json_response({"error": "Cannot compute tiles - check the image and size."}, status=400)
     return web.json_response({"plan": text, "tile_count": len(xs) * len(ys)})
 
 
@@ -110,7 +110,7 @@ def _axis_blend(intervals, index):
 
 
 def _match_colors(image, reference, method):
-    if method == "无":
+    if method == "none":
         return image
     if method == "wavelet":
         low_image, low_reference = image, reference
@@ -259,7 +259,7 @@ def _align_image(reference, generated):
 def _encode_tile(clip, vae, reference, prompt, vision_size="1024"):
     height, width = reference.shape[:2]
     prepared = reference
-    if vision_size != "跟随分块":
+    if vision_size != "follow tile":
         scale = int(vision_size) / min(width, height)
         ref_width, ref_height = (max(32, round(side * scale / 32) * 32) for side in (width, height))
         if max(ref_width, ref_height) < max(width, height):
@@ -295,9 +295,9 @@ def _sample_tile(model, encoded, seed, steps, sampler_name, scheduler, report):
 
     def callback(step, x0, x, total_steps):
         preview_callback(step, x0, x, total_steps)
-        report("采样", step + 1, total_steps)
+        report("sampling", step + 1, total_steps)
 
-    report("采样", 0, steps)
+    report("sampling", 0, steps)
     samples = comfy.sample.sample(
         model, noise, steps, 1.0, sampler_name, scheduler, positive, negative, latent_image,
         denoise=1.0, callback=callback, disable_pbar=not comfy.utils.PROGRESS_BAR_ENABLED, seed=seed,
@@ -307,91 +307,91 @@ def _sample_tile(model, encoded, seed, steps, sampler_name, scheduler, report):
 
 def _decode_tile(vae, reference, samples, report):
     height, width = reference.shape[:2]
-    report("VAE解码中...")
+    report("VAE decoding...")
     decoded, = nodes.VAEDecode().decode(vae, {"samples": samples})
     decoded = decoded.detach().to(device="cpu", dtype=torch.float32)
     if decoded.shape[1:3] != (height, width):
         restored = cv2.resize(decoded[0].numpy(), (width, height), interpolation=cv2.INTER_CUBIC)
         decoded = torch.from_numpy(np.clip(restored, 0, 1)).unsqueeze(0)
-    report("像素对齐中...")
+    report("pixel aligning...")
     aligned = _align_image(reference, decoded[0].numpy())
     return np.ascontiguousarray(np.clip(aligned, 0, 1))
 
 
-class MinimaxH3图像高清修复分块(io.ComfyNode):
+class MinimaxH3TiledHiresFix(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         models = folder_paths.get_filename_list("diffusion_models")
         clips = folder_paths.get_filename_list("text_encoders")
         vaes = folder_paths.get_filename_list("vae")
-        loras = ["无", *folder_paths.get_filename_list("loras")]
+        loras = ["none", *folder_paths.get_filename_list("loras")]
         return io.Schema(
             node_id="Minimax H3 图像高清修复 分块",
-            category="💧孤海工具箱/图像",
-            description="MiniMax H3 Image 分块高清修复。参考VAE短边默认1024，可选择尺寸或跟随分块；至少256像素重叠，中心96像素羽化；逐块对齐并还原颜色。",
+            category="💧Goohai Toolbox/Image",
+            description="MiniMax H3 Image tiled hi-res restore. Reference VAE short edge defaults to 1024, choose a size or follow tile size; at least 256px overlap, center 96px feather; per-tile alignment and color restore.",
             inputs=[
-                io.Image.Input("图像", raw_link=True),
-                io.MultiType.Input(io.Combo.Input("模型", options=models,
+                io.Image.Input("image", raw_link=True),
+                io.MultiType.Input(io.Combo.Input("model", options=models,
                                    default=_model_default(models, "minimax_h3_image_pruned_int8_convrot.safetensors")),
-                                   [io.Model], tooltip="连接时替换主模型，并叠加本节点已启用的 LoRA；关闭全部 LoRA 时仅使用接入的模型。"),
+                                   [io.Model], tooltip="When connected, replaces the main model and still stacks this node’s enabled LoRAs; with all LoRAs off, only the connected model is used."),
                 io.MultiType.Input(io.Combo.Input("CLIP", options=clips,
                                    default=_model_default(clips, "qwen3vl_32b_minimax_h3_nvfp4_awq.safetensors")),
-                                   [io.Clip], tooltip="连接外部 CLIP 时使用外部编码器，断开后使用下拉选择。"),
+                                   [io.Clip], tooltip="When an external CLIP is connected it is used; when disconnected the dropdown choice is used."),
                 io.MultiType.Input(io.Combo.Input("VAE", options=vaes,
                                    default=_model_default(vaes, "minimax_h3_image_vae_fp16.safetensors")),
-                                   [io.Vae], tooltip="连接外部 VAE 时使用外部 VAE，断开后使用下拉选择。"),
+                                   [io.Vae], tooltip="When an external VAE is connected it is used; when disconnected the dropdown choice is used."),
                 io.Combo.Input("LoRA", options=loras,
                                default=_model_default(loras, "minimax-H3-image-高清放大_GH.safetensors"), socketless=True),
-                io.Float.Input("LoRA强度", default=1.0, min=-100.0, max=100.0, step=0.01,
+                io.Float.Input("lora_strength", default=1.0, min=-100.0, max=100.0, step=0.01,
                                socketless=True),
-                io.String.Input("提示词", multiline=True, raw_link=True, default="保持构图与颜色不变，将图像高清还原为惊人的8K画质。"),
-                io.Int.Input("输出长边", default=3072, min=2048, max=12800, step=256,
+                io.String.Input("prompt", multiline=True, raw_link=True, default="Keep composition and colors unchanged; restore the image to stunning 8K quality."),
+                io.Int.Input("output_long_edge", default=3072, min=2048, max=12800, step=256,
                              display_mode=io.NumberDisplay.slider, socketless=True),
-                io.Int.Input("分块尺寸", default=3072, min=1536, max=4096, step=256,
+                io.Int.Input("tile_size", default=3072, min=1536, max=4096, step=256,
                              display_mode=io.NumberDisplay.slider, socketless=True),
-                io.Combo.Input("视觉编码尺寸", options=["跟随分块", "1024", "1280", "1536", "1792", "2048"],
+                io.Combo.Input("vision_size", options=["follow tile", "1024", "1280", "1536", "1792", "2048"],
                                default="1024", socketless=True,
-                               tooltip="VAE参考图编码短边，编码长边不超过实际分块长边。跟随分块时不做缩放。"),
-                io.Int.Input("种子值", default=833914818116436, min=0, max=0xffffffffffffffff,
+                               tooltip="Short edge for VAE reference-image encoding; encoded long edge never exceeds the actual tile long edge. No scaling when following tile size."),
+                io.Int.Input("seed", default=833914818116436, min=0, max=0xffffffffffffffff,
                              control_after_generate=io.ControlAfterGenerate.fixed, socketless=True),
-                io.Int.Input("步数", default=6, min=1, max=10000, socketless=True),
-                io.Combo.Input("采样器", options=comfy.samplers.KSampler.SAMPLERS, default="lcm",
+                io.Int.Input("steps", default=6, min=1, max=10000, socketless=True),
+                io.Combo.Input("sampler", options=comfy.samplers.KSampler.SAMPLERS, default="lcm",
                                socketless=True),
-                io.Combo.Input("调度器", options=comfy.samplers.KSampler.SCHEDULERS, default="simple",
+                io.Combo.Input("scheduler", options=comfy.samplers.KSampler.SCHEDULERS, default="simple",
                                socketless=True),
-                io.Combo.Input("颜色匹配", options=COLOR_METHODS, default="无", socketless=True),
-                io.Boolean.Input("释放模型", default=False, socketless=True,
-                                 tooltip="完成后卸载本节点模型并释放空闲显存，保留条件及分块缓存；下次采样需重新加载模型到显卡。"),
-                io.Combo.Input("LoRA2", options=loras, default="无", socketless=True, optional=True),
-                io.Float.Input("LoRA2强度", default=1.0, min=-100.0, max=100.0, step=0.01,
+                io.Combo.Input("color_match", options=COLOR_METHODS, default="none", socketless=True),
+                io.Boolean.Input("release_model", default=False, socketless=True,
+                                 tooltip="After finishing, unload this node’s model and free VRAM, keeping condition and tile caches; next sampling reloads the model."),
+                io.Combo.Input("lora2", options=loras, default="none", socketless=True, optional=True),
+                io.Float.Input("lora2_strength", default=1.0, min=-100.0, max=100.0, step=0.01,
                                socketless=True, optional=True),
-                io.Int.Input("LoRA数量", default=1, min=0, max=2, socketless=True, optional=True),
+                io.Int.Input("lora_count", default=1, min=0, max=2, socketless=True, optional=True),
             ],
-            outputs=[io.Image.Output("图像")],
+            outputs=[io.Image.Output("image")],
             hidden=[io.Hidden.unique_id, io.Hidden.dynprompt],
             enable_expand=True,
         )
 
     @classmethod
-    def validate_inputs(cls, 模型, CLIP, VAE, LoRA, LoRA2="无"):
+    def validate_inputs(cls, model, CLIP, VAE, LoRA, LoRA2="none"):
         # Check files at execution; inactive LoRAs are ignored.
         return True
 
     @classmethod
-    def execute(cls, 图像, 模型, CLIP, VAE, LoRA, LoRA强度, 提示词,
-                输出长边, 分块尺寸, 颜色匹配, 种子值, 步数, 采样器, 调度器, 释放模型=False, 视觉编码尺寸="1024",
-                LoRA2="无", LoRA2强度=1.0, LoRA数量=1):
+    def execute(cls, image, model, CLIP, VAE, LoRA, lora_strength, prompt,
+                output_long_edge, tile_size, color_match, seed, steps, sampler, scheduler, release_model=False, vision_size="1024",
+                LoRA2="none", lora2_strength=1.0, lora_count=1):
         required_models = [(label, folder, value) for label, folder, value in (
-            ("模型", "diffusion_models", 模型), ("CLIP", "text_encoders", CLIP), ("VAE", "vae", VAE),
+            ("model", "diffusion_models", model), ("CLIP", "text_encoders", CLIP), ("VAE", "vae", VAE),
         ) if isinstance(value, str)]
         active_loras = [(index, name, strength)
-                        for index, (name, strength) in enumerate(((LoRA, LoRA强度), (LoRA2, LoRA2强度)))
-                        if index < LoRA数量 and name != "无" and strength != 0]
+                        for index, (name, strength) in enumerate(((LoRA, lora_strength), (LoRA2, lora2_strength)))
+                        if index < lora_count and name != "none" and strength != 0]
         for index, name, strength in active_loras:
             required_models.append(("LoRA" if index == 0 else "LoRA2", "loras", name))
         for label, folder, name in required_models:
             if folder_paths.get_full_path(folder, name) is None:
-                raise FileNotFoundError(f"找不到{label}模型：{name}。请放入 models/{folder} 或选择已安装的模型。")
+                raise FileNotFoundError(f"{label} model not found: {name}. Put it in models/{folder} or pick an installed model.")
         graph = GraphBuilder()
         owner = cls.hidden.unique_id
         inputs = cls.hidden.dynprompt.get_node(owner)["inputs"]
@@ -409,17 +409,17 @@ class MinimaxH3图像高清修复分块(io.ComfyNode):
         else:
             vae = inputs["VAE"]
         conditions = graph.node(
-            "H3TiledEncodeGH", id="conditions", image=图像, clip=clip, vae=vae,
-            prompt=提示词, output_long_edge=输出长边, tile_size=分块尺寸, owner=owner,
-            vision_size=视觉编码尺寸,
+            "H3TiledEncodeGH", id="conditions", image=image, clip=clip, vae=vae,
+            prompt=prompt, output_long_edge=output_long_edge, tile_size=tile_size, owner=owner,
+            vision_size=vision_size,
         )
-        if isinstance(模型, str):
-            model = graph.node("UNETLoader", id="model", unet_name=模型, weight_dtype="default")
+        if isinstance(model, str):
+            model = graph.node("UNETLoader", id="model", unet_name=model, weight_dtype="default")
             if not active_loras:
                 internal.append(model)
             model = model.out(0)
         else:
-            model = inputs["模型"]
+            model = inputs["model"]
         for index, name, strength in active_loras:
             model = graph.node(
                 "LoraLoaderModelOnly", id=f"lora{index + 1}", model=model,
@@ -428,15 +428,15 @@ class MinimaxH3图像高清修复分块(io.ComfyNode):
             model.set_override_display_id(owner)
             model = model.out(0)
         sampling = graph.node(
-            "H3TiledSampleGH", id="sampling", image=图像, model=model, vae=vae,
+            "H3TiledSampleGH", id="sampling", image=image, model=model, vae=vae,
             conditions=conditions.out(0),
-            seed=种子值, steps=步数, sampler_name=采样器, scheduler=调度器, owner=owner,
+            seed=seed, steps=steps, sampler_name=sampler, scheduler=scheduler, owner=owner,
         )
         finish = graph.node(
-            "H3TiledFinishGH", id="finish", image=图像, tiles=sampling.out(0),
-            color_match=颜色匹配, owner=owner, release_models=释放模型,
+            "H3TiledFinishGH", id="finish", image=image, tiles=sampling.out(0),
+            color_match=color_match, owner=owner, release_models=release_model,
             model=model, clip=clip, vae=vae,
-            release_model=isinstance(模型, str), release_clip=isinstance(CLIP, str), release_vae=isinstance(VAE, str),
+            release_model=isinstance(model, str), release_clip=isinstance(CLIP, str), release_vae=isinstance(VAE, str),
         )
         for item in (*internal, conditions, sampling, finish):
             item.set_override_display_id(owner)
@@ -481,7 +481,7 @@ class H3TiledEncodeGH(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="H3TiledEncodeGH", is_dev_only=True,
-            category="💧孤海工具箱/图像",
+            category="💧Goohai Toolbox/Image",
             inputs=[
                 io.Image.Input("image"), io.Clip.Input("clip"), io.Vae.Input("vae"),
                 io.String.Input("prompt"), io.Int.Input("output_long_edge"), io.Int.Input("tile_size"),
@@ -505,7 +505,7 @@ class H3TiledEncodeGH(io.ComfyNode):
                 for column, (left, right) in enumerate(xs):
                     comfy.model_management.throw_exception_if_processing_interrupted()
                     tile_number = row * len(xs) + column + 1
-                    _report_tile(plan, image, owner, batch_index, tile_number, len(xs) * len(ys), "条件编码中...")
+                    _report_tile(plan, image, owner, batch_index, tile_number, len(xs) * len(ys), "encoding conditions...")
                     positive, negative, shape = _encode_tile(clip, vae, reference[top:bottom, left:right], prompt, vision_size)
                     encoded.append((positive, negative, shape))
                     del positive, negative
@@ -521,7 +521,7 @@ class H3TiledSampleGH(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="H3TiledSampleGH", is_dev_only=True,
-            category="💧孤海工具箱/图像",
+            category="💧Goohai Toolbox/Image",
             inputs=[
                 io.Image.Input("image"), io.Model.Input("model"), io.Vae.Input("vae"),
                 H3TileConditions.Input("conditions"),
@@ -544,7 +544,7 @@ class H3TiledSampleGH(io.ComfyNode):
                 plan_text, image, owner, batch_index, tile_number, tile_count, phase, completed, total,
             )
 
-        report("条件已就绪，准备采样...")
+        report("conditions ready, preparing to sample...")
         sampled_tiles = []
         repaired = []
         progress = comfy.utils.ProgressBar(image.shape[0] * tile_count * 2)
@@ -573,7 +573,7 @@ class H3TiledSampleGH(io.ComfyNode):
                     tile_number = row * len(xs) + column + 1
                     tile = _decode_tile(vae, tile_reference, sampled_tiles[tile_index], report)
                     sampled_tiles[tile_index] = None
-                    report("分块缓存压缩中...")
+                    report("compressing tile cache...")
                     # zlib requires a C-contiguous buffer; finish restores tiles in C order.
                     tile = np.ascontiguousarray(tile)
                     compressor = zlib.compressobj(level=1, strategy=zlib.Z_RLE)
@@ -592,7 +592,7 @@ class H3TiledFinishGH(io.ComfyNode):
     def define_schema(cls):
         return io.Schema(
             node_id="H3TiledFinishGH", is_dev_only=True,
-            category="💧孤海工具箱/图像",
+            category="💧Goohai Toolbox/Image",
             inputs=[
                 io.Image.Input("image"), H3RepairedTiles.Input("tiles"),
                 io.String.Input("color_match"), io.String.Input("owner"),
@@ -609,7 +609,7 @@ class H3TiledFinishGH(io.ComfyNode):
     def execute(cls, image, tiles, color_match, owner, release_models, model, clip, vae,
                 release_model=True, release_clip=True, release_vae=True):
         if color_match not in COLOR_METHODS:
-            raise ValueError(f"未知颜色匹配方式：{color_match}")
+            raise ValueError(f"Unknown color-match method: {color_match}")
         output_width, output_height = tiles["output_width"], tiles["output_height"]
         xs, ys, plan_text = tiles["xs"], tiles["ys"], tiles["plan"]
         x_blends = [_axis_blend(xs, index) for index in range(len(xs))]
@@ -624,7 +624,7 @@ class H3TiledFinishGH(io.ComfyNode):
         progress = comfy.utils.ProgressBar(image.shape[0] * tile_count)
         for batch_index in range(image.shape[0]):
             frame, reference, tile_reference = None, None, None
-            if color_match != "无":
+            if color_match != "none":
                 frame = image[batch_index, ..., :3].detach().to(device="cpu", dtype=torch.float32).numpy()
                 reference = cv2.resize(frame, (output_width, output_height), interpolation=cv2.INTER_NEAREST)
                 np.clip(reference, 0, 1, out=reference)
@@ -639,11 +639,11 @@ class H3TiledFinishGH(io.ComfyNode):
                     tile_number = row * len(xs) + column + 1
                     packed, shape = tiles["repaired"][tile_index]
                     tile = np.frombuffer(zlib.decompress(packed.numpy().tobytes()), dtype=np.float32).reshape(shape)
-                    report("颜色还原中..." if color_match != "无" else "拼接中...")
-                    if color_match != "无":
+                    report("restoring colors..." if color_match != "none" else "stitching...")
+                    if color_match != "none":
                         tile_reference = reference[top:bottom, left:right]
                         tile = _match_colors(tile, tile_reference, color_match)
-                        report("拼接中...")
+                        report("stitching...")
                     visible = tile[y0 - top:y1 - top, x0 - left:x1 - left]
                     # Complementary ramps form a partition of unity, including four-tile intersections.
                     weight = wy[:, None] * wx[None, :]
@@ -663,12 +663,12 @@ class H3TiledFinishGH(io.ComfyNode):
                 patchers.append(vae.patcher)
             if patchers:
                 _release_upscale_models(*patchers)
-        status = report("修复完成")
+        status = report("restore complete")
         return io.NodeOutput(result, ui={"gh_h3_upscale": [status]})
 
 
 NODE_CLASS_MAPPINGS = {
-    "Minimax H3 图像高清修复 分块": MinimaxH3图像高清修复分块,
+    "Minimax H3 图像高清修复 分块": MinimaxH3TiledHiresFix,
     "H3TiledEncodeGH": H3TiledEncodeGH,
     "H3TiledSampleGH": H3TiledSampleGH,
     "H3TiledFinishGH": H3TiledFinishGH,

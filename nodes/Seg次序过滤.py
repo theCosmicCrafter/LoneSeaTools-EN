@@ -5,54 +5,54 @@ from typing import List, Tuple
 from types import SimpleNamespace
 import sys
 
-class 孤海Seg次序过滤:
+class GoohaiSegOrderFilter:
     @classmethod
     def INPUT_TYPES(s):
         return {
             "required": {
-                "优先规则": ([
-                    "面积大小",
-                    "宽度大小", 
-                    "高度大小",
-                    "左右上下",
-                    "左右下上",
-                    "上下左右",
-                    "下上左右"
+                "priority_rule": ([
+                    "area",
+                    "width", 
+                    "height",
+                    "left-right top-bottom",
+                    "left-right bottom-top",
+                    "top-bottom left-right",
+                    "bottom-top left-right"
                 ],),
-                "正反顺序": (["正序", "反序"],),
-                "开始索引": ("INT", {
+                "direction": (["forward", "reverse"],),
+                "start_index": ("INT", {
                     "default": 0,
                     "min": 0,
                     "max": sys.maxsize,
                     "step": 1
                 }),
-                "过滤数量": ("INT", {
+                "filter_count": ("INT", {
                     "default": 1,
                     "min": 0,
                     "max": sys.maxsize,
                     "step": 1
                 }),
-                "分组阈值": ("INT", {
+                "group_threshold": ("INT", {
                     "default": 50,
                     "min": 1,
                     "max": 500,
                     "step": 1,
-                    "tooltip": "百分比：先经过舍弃因子筛选，再取每张遮罩最大连通区域的外接矩形尺寸计算平均值。左右上下、左右下上使用平均宽度，上下左右、下上左右使用平均高度；50 表示平均尺寸的 50%，坐标差超过该距离才另分一组。"
+                    "tooltip": "Percentage: after discard-factor filtering, the mean bounding-rect size of each mask’s largest connected region is computed. Left-right modes use mean width, top-bottom modes use mean height; 50 = 50% of the mean - coordinate gaps beyond that start a new group."
                 }),
             },
             "optional": {
                 "Seg": ("SEGS",),
-                "masks": ("MASK", {"tooltip": "按每张遮罩的最大连通区域排序，输出保留完整遮罩；同时连接 Seg 时以 Seg 为准。"}),
-                "舍弃因子": ("FLOAT", {
+                "masks": ("MASK", {"tooltip": "Sorts by each mask’s largest connected region; output keeps the full mask. When Seg is also connected, Seg wins."}),
+                "discard_factor": ("FLOAT", {
                     "default": 0.0,
                     "min": 0.0,
                     "max": 5.0,
                     "step": 0.01,
-                    "tooltip": "0 关闭筛选；1 个遮罩直接输出。非 0 时先舍弃中心点位于画布任一侧外缘 1/20 区域内的遮罩，不参与参照计算。按输入数量：2～3 个取九宫格中心区域内最靠近画面中心的遮罩，没有则取长边最大的；4 个取最靠近中心的 2 个，5 个及以上取 3 个，排除长边不足候选最大长边 2/3 的小遮罩后计算平均长边 a。位置按白色区域外接矩形中心点判断。舍弃长边与 a 的差超过 因子×a 的遮罩。0.5 保留 [0.5a, 1.5a]；越大越宽松。尺寸筛选全部舍弃时恢复非边缘候选；边缘排除全部舍弃时恢复原输入。"
+                    "tooltip": "0 disables filtering; a single mask outputs directly. Non-zero first drops masks whose center lies in the outer 1/20 edge band of any canvas side (excluded from the reference calc). By input count: 2-3 inputs keep the mask nearest the canvas center within the center ninth, else the one with the longest edge; 4 inputs keep the 2 nearest center; 5+ keep 3. After excluding small masks whose long edge is under 2/3 of the best candidate’s, mean long edge a is computed. Position is judged by white-region bounding-rect center. Masks whose long edge differs from a by more than factor*a are dropped. 0.5 keeps [0.5a, 1.5a]; larger is looser. If size filtering drops everything, non-edge candidates are restored; if edge exclusion drops everything, the original input is restored."
                 }),
-                "合并遮罩": ("BOOLEAN", {
+                "merge_masks": ("BOOLEAN", {
                     "default": True,
-                    "tooltip": "开启时合并筛选后的 Mask，关闭时输出遮罩组；Seg 输出始终保留独立分段。"
+                    "tooltip": "On: merge the filtered masks into one. Off: output mask groups. Seg output always keeps separate segments."
                 }),
             },
         }
@@ -60,24 +60,24 @@ class 孤海Seg次序过滤:
     RETURN_TYPES = ("SEGS", "MASK")
     RETURN_NAMES = ("Seg", "Mask")
     FUNCTION = "filter_segments"
-    CATEGORY = "💧孤海工具箱/遮罩"
+    CATEGORY = "💧Goohai Toolbox/Mask"
     
     def get_segment_area(self, seg) -> float:
-        """计算分割区域的面积"""
+        """Compute segment area"""
         if hasattr(seg, 'sort_area'):
             return seg.sort_area
         if hasattr(seg, 'cropped_mask') and seg.cropped_mask is not None:
             mask = seg.cropped_mask
             if isinstance(mask, torch.Tensor):
                 if mask.dim() == 3:
-                    mask = mask[0]  # 保持旧版 Seg 面积排序规则
+                    mask = mask[0]  # keep the legacy Seg area sort rule
                 return float(torch.sum(mask > 0.1).item())
             elif isinstance(mask, np.ndarray):
                 return float(np.sum(mask > 0.1))
         return 0.0
     
     def get_segment_bbox(self, seg) -> tuple:
-        """获取分割区域的边界框信息"""
+        """Get segment bounding-box info"""
         if hasattr(seg, 'bbox'):
             bbox = seg.bbox
             if isinstance(bbox, (list, tuple, np.ndarray, torch.Tensor)) and len(bbox) >= 4:
@@ -85,7 +85,7 @@ class 孤海Seg次序过滤:
         return (0, 0, 0, 0)
     
     def get_segment_mask(self, seg) -> torch.Tensor:
-        """获取分割区域的掩码"""
+        """Get segment mask"""
         if hasattr(seg, 'cropped_mask') and seg.cropped_mask is not None:
             mask = seg.cropped_mask
             if isinstance(mask, torch.Tensor):
@@ -93,11 +93,11 @@ class 孤海Seg次序过滤:
             elif isinstance(mask, np.ndarray):
                 return torch.from_numpy(mask)
         
-        # 返回一个默认的空掩码
+        # Return a default empty mask
         return torch.zeros((1, 512, 512), dtype=torch.float32)
     
     def get_segment_feature(self, seg, feature_type: str) -> float:
-        """根据特征类型获取分割区域的特征值"""
+        """Get the feature value of a segment by type"""
         bbox = self.get_segment_bbox(seg)
         if not bbox or len(bbox) < 4:
             return 0.0
@@ -106,27 +106,27 @@ class 孤海Seg次序过滤:
         width = x2 - x1
         height = y2 - y1
         
-        if feature_type == "面积大小":
+        if feature_type == "area":
             return self.get_segment_area(seg)
-        elif feature_type == "宽度大小":
+        elif feature_type == "width":
             return float(width)
-        elif feature_type == "高度大小":
+        elif feature_type == "height":
             return float(height)
-        elif feature_type == "左右上下":
-            # 使用x1和y1的组合值，确保先按x1排序，再按y1排序
+        elif feature_type == "left-right top-bottom":
+            # Combined x1+y1 key: sort by x1 first, then y1
             return float(x1) * 10000 + float(y1)
-        elif feature_type == "左右下上":
-            # 使用x1和y2的组合值，确保先按x1排序，再按y2排序（y2是下边界）
+        elif feature_type == "left-right bottom-top":
+            # Combined x1+y2 key: sort by x1 first, then y2 (y2 = bottom edge)
             return float(x1) * 10000 + float(y2)
         
         return 0.0
     
     def group_segments_by_x(self, segs_list: List, threshold: float) -> List[List]:
-        """根据X1坐标将分割区域分组"""
+        """Group segments by X1 coordinate"""
         if not segs_list:
             return []
         
-        # 先按X1坐标排序
+        # Sort by X1 first
         sorted_by_x = sorted(segs_list, key=lambda seg: self.get_segment_bbox(seg)[0])
         
         groups = []
@@ -137,33 +137,33 @@ class 孤海Seg次序过滤:
             x1, y1, x2, y2 = self.get_segment_bbox(seg)
             
             if current_x is None:
-                # 第一个元素
+                # First element
                 current_group.append(seg)
                 current_x = x1
             elif abs(x1 - current_x) <= threshold:
-                # X坐标接近，加入当前组
+                # X close enough - join current group
                 current_group.append(seg)
             else:
-                # X坐标差距较大，开始新组
+                # X gap too large - start new group
                 if current_group:
                     groups.append(current_group)
                 current_group = [seg]
                 current_x = x1
         
-        # 添加最后一组
+        # Append the last group
         if current_group:
             groups.append(current_group)
         
         return groups
     
     def sort_groups_left_right_top_bottom(self, groups: List[List], reverse_order: bool) -> List:
-        """左右上下排序：组从左到右，组内从上到下"""
-        # 按组的平均X坐标从左到右排序
+        """Left-right top-bottom sort: groups go left to right, members top to bottom"""
+        # Sort groups left-to-right by mean X
         groups_sorted = sorted(groups, key=lambda group: np.mean([self.get_segment_bbox(seg)[0] for seg in group]))
         
         result = []
         for group in groups_sorted:
-            # 组内按Y1坐标从上到下排序（Y1小的在上）
+            # Within group, sort top-to-bottom by Y1 (small Y1 first)
             group_sorted = sorted(group, key=lambda seg: self.get_segment_bbox(seg)[1])
             result.extend(group_sorted)
         
@@ -173,13 +173,13 @@ class 孤海Seg次序过滤:
         return result
     
     def sort_groups_left_right_bottom_top(self, groups: List[List], reverse_order: bool) -> List:
-        """左右下上排序：组从左到右，组内从下到上"""
-        # 按组的平均X坐标从左到右排序
+        """Left-right bottom-top sort: groups go left to right, members bottom to top"""
+        # Sort groups left-to-right by mean X
         groups_sorted = sorted(groups, key=lambda group: np.mean([self.get_segment_bbox(seg)[0] for seg in group]))
         
         result = []
         for group in groups_sorted:
-            # 组内按Y2坐标从下到上排序（Y2大的在下）
+            # Within group, sort bottom-to-top by Y2 (large Y2 last)
             group_sorted = sorted(group, key=lambda seg: self.get_segment_bbox(seg)[3], reverse=True)
             result.extend(group_sorted)
         
@@ -189,7 +189,7 @@ class 孤海Seg次序过滤:
         return result
 
     def get_largest_component_bbox(self, seg) -> tuple:
-        # masks 输入已计算最大连通区域，直接复用；Seg 输入按实际裁剪遮罩计算。
+        # masks input already has largest-region computed - reuse it; Seg input uses the actual cropped mask.
         if hasattr(seg, 'sort_area'):
             return self.get_segment_bbox(seg)
         mask = self.mask_batch(self.get_segment_mask(seg))
@@ -221,7 +221,7 @@ class 孤海Seg次序过滤:
         top_sum = 0.0
         for seg, bbox in positions:
             top = bbox[1]
-            # 与当前行已收录遮罩最高点的平均 Y 比较，超过阈值才另起一行。
+            # Compare against the mean top-Y of masks already in the row; beyond threshold starts a new row.
             if current_group and top - top_sum / len(current_group) > threshold:
                 groups.append(current_group)
                 current_group = []
@@ -248,7 +248,7 @@ class 孤海Seg次序过滤:
             elif mask.shape[0] == 1:
                 mask = mask.squeeze(0)
         if mask.dim() != 3:
-            raise ValueError("遮罩应为 [H, W] 或 [B, H, W] 格式")
+            raise ValueError("Mask must be [H, W] or [B, H, W] format")
         return mask
 
     def create_full_mask(self, shape, segs, crop_regions, merge=True) -> torch.Tensor:
@@ -275,49 +275,49 @@ class 孤海Seg次序过滤:
                     batch[:, y1:y2, x1:x2] = mask
                 mask_batches.append(batch)
         if merge:
-            # 保留旧工作流的二维合并 Mask 输出。
+            # Keep the 2D merged-mask output for old workflows.
             return full_mask
         return torch.cat(mask_batches, dim=0) if mask_batches else full_mask.unsqueeze(0)
 
-    def sort_segments(self, segs_list, 优先规则, 正反顺序, 分组阈值):
-        # 对分割区域进行排序
-        reverse_sort = (正反顺序 == "正序")
+    def sort_segments(self, segs_list, priority_rule, direction, group_threshold):
+        # Sort the segments
+        reverse_sort = (direction == "forward")
         
-        if 优先规则 == "面积大小":
-            # 按面积排序，正序时从大到小
-            sorted_segs = sorted(segs_list, key=lambda seg: self.get_segment_feature(seg, "面积大小"), reverse=reverse_sort)
+        if priority_rule == "area":
+            # Sort by area - forward = largest first
+            sorted_segs = sorted(segs_list, key=lambda seg: self.get_segment_feature(seg, "area"), reverse=reverse_sort)
         
-        elif 优先规则 == "宽度大小":
-            # 按宽度排序，正序时从大到小
-            sorted_segs = sorted(segs_list, key=lambda seg: self.get_segment_feature(seg, "宽度大小"), reverse=reverse_sort)
+        elif priority_rule == "width":
+            # Sort by width - forward = largest first
+            sorted_segs = sorted(segs_list, key=lambda seg: self.get_segment_feature(seg, "width"), reverse=reverse_sort)
         
-        elif 优先规则 == "高度大小":
-            # 按高度排序，正序时从大到小
-            sorted_segs = sorted(segs_list, key=lambda seg: self.get_segment_feature(seg, "高度大小"), reverse=reverse_sort)
+        elif priority_rule == "height":
+            # Sort by height - forward = largest first
+            sorted_segs = sorted(segs_list, key=lambda seg: self.get_segment_feature(seg, "height"), reverse=reverse_sort)
         
-        elif 优先规则 in ("左右上下", "左右下上"):
+        elif priority_rule in ("left-right top-bottom", "left-right bottom-top"):
             bboxes = [self.get_largest_component_bbox(seg) for seg in segs_list]
             widths = [x2 - x1 for x1, y1, x2, y2 in bboxes if x2 > x1 and y2 > y1]
-            threshold = sum(widths) / len(widths) * 分组阈值 / 100 if widths else 0.0
+            threshold = sum(widths) / len(widths) * group_threshold / 100 if widths else 0.0
             groups = self.group_segments_by_x(segs_list, threshold)
-            if 优先规则 == "左右上下":
+            if priority_rule == "left-right top-bottom":
                 sorted_segs = self.sort_groups_left_right_top_bottom(groups, not reverse_sort)
             else:
                 sorted_segs = self.sort_groups_left_right_bottom_top(groups, not reverse_sort)
 
-        elif 优先规则 in ("上下左右", "下上左右"):
+        elif priority_rule in ("top-bottom left-right", "bottom-top left-right"):
             sorted_segs = self.sort_top_bottom_left_right(
-                segs_list, 分组阈值, not reverse_sort, bottom_first=(优先规则 == "下上左右")
+                segs_list, group_threshold, not reverse_sort, bottom_first=(priority_rule == "bottom-top left-right")
             )
         
         else:
-            # 默认不排序
+            # Default: no sorting
             sorted_segs = segs_list
         
         return sorted_segs
 
     def get_white_bbox(self, seg, image_shape):
-        """使用实际白色区域（含所有连通区域），而非检测框或裁剪框。"""
+        """Use the actual white region (all connected areas), not the detection or crop box."""
         h, w = image_shape
         x1, y1, x2, y2 = seg.crop_region
         mask = self.mask_batch(self.get_segment_mask(seg))
@@ -361,7 +361,7 @@ class 孤海Seg次序过滤:
         nearest = sorted(candidates, key=lambda item: ((item[1] - 0.5)**2 + (item[2] - 0.5)**2,
                                                         -item[2]))[:reference_count]
         largest = max(item[0] for item in nearest)
-        # 小脸不参与参照平均，避免背景人脸拉低基准而误删主体。
+        # Small faces stay out of the reference average so background faces can not drag the baseline and drop the subject.
         return [item[0] for item in nearest if item[0] >= largest * 2 / 3]
 
     def discard_by_size(self, segments, image_shape, factor):
@@ -391,16 +391,16 @@ class 孤海Seg次序过滤:
         if not sorted_segs:
             return []
         if count == 0:
-            # 索引超出范围时也保留一个候选，避免有输入却选出空列表。
+            # Keep one candidate when the index is out of range, so inputs never select an empty list.
             return sorted_segs[start:] or [sorted_segs[start % len(sorted_segs)]]
         return [sorted_segs[(start + i) % len(sorted_segs)]
                 for i in range(min(count, len(sorted_segs)))]
 
-    def filter_masks(self, masks, 优先规则, 正反顺序, 开始索引, 过滤数量, 分组阈值, 合并遮罩, 舍弃因子=0.0):
+    def filter_masks(self, masks, priority_rule, direction, start_index, filter_count, group_threshold, merge_masks, discard_factor=0.0):
         batch = self.mask_batch(masks)
         h, w = batch.shape[-2:]
         empty_segs = ((h, w), [])
-        # 单张遮罩原样输出，不受索引、过滤数量和合并开关影响。
+        # A single mask passes through as-is, ignoring index, count and merge settings.
         if batch.shape[0] == 1:
             return (empty_segs, masks)
 
@@ -413,27 +413,27 @@ class 孤海Seg次序过滤:
                 component = stats[1 + np.argmax(stats[1:, cv2.CC_STAT_AREA])]
                 x, y, width, height, area = map(int, component)
                 bbox = (x, y, x + width, y + height)
-            # 只用最大连通区域计算排序特征，输出仍保留原始完整遮罩。
+            # Only the largest connected region drives sort features; output keeps the original full mask.
             segments.append(SimpleNamespace(cropped_mask=mask, bbox=bbox, sort_area=area,
                                             crop_region=(0, 0, w, h)))
-        segments = self.discard_by_size(segments, (h, w), 舍弃因子)
+        segments = self.discard_by_size(segments, (h, w), discard_factor)
         if len(segments) <= 1:
             selected = segments
         else:
-            sorted_segs = self.sort_segments(segments, 优先规则, 正反顺序, 分组阈值)
-            selected = self.select_segments(sorted_segs, 开始索引, 过滤数量)
+            sorted_segs = self.sort_segments(segments, priority_rule, direction, group_threshold)
+            selected = self.select_segments(sorted_segs, start_index, filter_count)
         if not selected:
             return (empty_segs, batch.new_zeros((1, h, w)))
         result = torch.stack([seg.cropped_mask for seg in selected])
-        if 合并遮罩:
+        if merge_masks:
             result = result.amax(dim=0, keepdim=True)
         return (empty_segs, result)
 
-    def filter_segments(self, Seg=None, 优先规则: str = "面积大小", 正反顺序: str = "正序",
-                        开始索引: int = 0, 过滤数量: int = 1, 分组阈值: int = 50,
-                        masks=None, 合并遮罩: bool = True, 舍弃因子: float = 0.0) -> Tuple[tuple, torch.Tensor]:
+    def filter_segments(self, Seg=None, priority_rule: str = "area", direction: str = "forward",
+                        start_index: int = 0, filter_count: int = 1, group_threshold: int = 50,
+                        masks=None, merge_masks: bool = True, discard_factor: float = 0.0) -> Tuple[tuple, torch.Tensor]:
         if Seg is None and masks is not None:
-            return self.filter_masks(masks, 优先规则, 正反顺序, 开始索引, 过滤数量, 分组阈值, 合并遮罩, 舍弃因子)
+            return self.filter_masks(masks, priority_rule, direction, start_index, filter_count, group_threshold, merge_masks, discard_factor)
 
         if isinstance(Seg, tuple) and len(Seg) == 2:
             image_shape, segs_list = Seg
@@ -443,23 +443,23 @@ class 孤海Seg次序过滤:
         if not segs_list:
             h, w = image_shape if image_shape != (0, 0) else (512, 512)
             empty_mask = torch.zeros((h, w), dtype=torch.float32)
-            return ((image_shape, []), empty_mask if 合并遮罩 else empty_mask.unsqueeze(0))
+            return ((image_shape, []), empty_mask if merge_masks else empty_mask.unsqueeze(0))
 
-        segs_list = self.discard_by_size(segs_list, image_shape, 舍弃因子)
+        segs_list = self.discard_by_size(segs_list, image_shape, discard_factor)
         if len(segs_list) <= 1:
             selected_segs = segs_list
         else:
-            sorted_segs = self.sort_segments(segs_list, 优先规则, 正反顺序, 分组阈值)
-            selected_segs = self.select_segments(sorted_segs, 开始索引, 过滤数量)
+            sorted_segs = self.sort_segments(segs_list, priority_rule, direction, group_threshold)
+            selected_segs = self.select_segments(sorted_segs, start_index, filter_count)
         crop_regions = [seg.crop_region for seg in selected_segs]
-        mask = self.create_full_mask(image_shape, selected_segs, crop_regions, 合并遮罩)
+        mask = self.create_full_mask(image_shape, selected_segs, crop_regions, merge_masks)
         return ((image_shape, selected_segs), mask)
 
-# 节点注册映射
+# Node registration mapping
 NODE_CLASS_MAPPINGS = {
-    "孤海Seg次序过滤": 孤海Seg次序过滤
+    "孤海Seg次序过滤": GoohaiSegOrderFilter
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "孤海Seg次序过滤": "孤海-Seg次序过滤"
+    "孤海Seg次序过滤": "Goohai - Seg Order Filter"
 }

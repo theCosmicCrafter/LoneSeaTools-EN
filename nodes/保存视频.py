@@ -31,15 +31,15 @@ def _find_ffmpeg():
 ffmpeg_path = _find_ffmpeg()
 
 
-# 编码质量预设 - 中文选项映射到ffmpeg参数
-# preset越慢压缩率越高/质量越好；crf越小质量越高
+# Encode quality presets - dropdown options mapped to ffmpeg params
+# slower preset = better compression/quality; lower crf = better quality
 ENCODE_PRESETS = {
-    "最快":    {"preset": "ultrafast", "crf": "23"},
-    "非常快":  {"preset": "superfast", "crf": "21"},
-    "快速":    {"preset": "veryfast",  "crf": "19"},
-    "标准":    {"preset": "medium",    "crf": "19"},
-    "高质量":  {"preset": "slow",      "crf": "17"},
-    "最高质量": {"preset": "veryslow", "crf": "15"},
+    "fastest":    {"preset": "ultrafast", "crf": "23"},
+    "very fast":  {"preset": "superfast", "crf": "21"},
+    "fast":    {"preset": "veryfast",  "crf": "19"},
+    "standard":    {"preset": "medium",    "crf": "19"},
+    "high quality":  {"preset": "slow",      "crf": "17"},
+    "best quality": {"preset": "veryslow", "crf": "15"},
 }
 
 
@@ -50,15 +50,15 @@ def tensor_to_bytes(tensor):
 
 
 class AudioVideoMerger:
-    """将上游图像序列和音频合并为 H.264 MP4 视频 - 速度优化版"""
+    """Merge an upstream image sequence and audio into an H.264 MP4 - speed-optimized"""
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "音频": ("AUDIO",),
-                "帧率": (
+                "image": ("IMAGE",),
+                "audio": ("AUDIO",),
+                "fps": (
                     "FLOAT",
                     {
                         "default": 24,
@@ -67,20 +67,20 @@ class AudioVideoMerger:
                         "step": 1.0,
                     },
                 ),
-                "编码质量": (
+                "encode_quality": (
                     list(ENCODE_PRESETS.keys()),
-                    {"default": "标准"},
+                    {"default": "standard"},
                 ),
-                "保存视频": ("BOOLEAN", {"default": True}),
+                "save_video": ("BOOLEAN", {"default": True}),
             }
         }
 
     RETURN_TYPES = ("VIDEO",)
-    RETURN_NAMES = ("视频",)
+    RETURN_NAMES = ("video",)
     FUNCTION = "merge"
     OUTPUT_NODE = True
-    CATEGORY = "💧孤海工具箱/视频"
-    DESCRIPTION = "将图像序列与音频合并为 H.264 MP4 视频（优化速度版）。"
+    CATEGORY = "💧Goohai Toolbox/Video"
+    DESCRIPTION = "Merge an image sequence and audio into an H.264 MP4 video (speed-optimized)."
 
     @staticmethod
     def _output_path():
@@ -143,7 +143,7 @@ class AudioVideoMerger:
             if waveform is None:
                 audio_path = audio.get("audio_path", audio.get("path", audio.get("file")))
                 if audio_path:
-                    raise TypeError("音视频合并：音频路径输入不受支持，请连接 ComfyUI AUDIO 波形。")
+                    raise TypeError("AV merge: audio path input is unsupported — connect a ComfyUI AUDIO waveform.")
         elif isinstance(audio, (tuple, list)) and len(audio) == 2:
             waveform, sample_rate = audio
         else:
@@ -155,26 +155,26 @@ class AudioVideoMerger:
             )
 
         if waveform is None or sample_rate is None:
-            raise TypeError("音视频合并：音频输入格式无效。")
+            raise TypeError("AV merge: invalid audio input format.")
         try:
             sample_rate = int(sample_rate)
         except (TypeError, ValueError) as exc:
-            raise TypeError("音视频合并：音频采样率无效。") from exc
+            raise TypeError("AV merge: invalid audio sample rate.") from exc
         if sample_rate <= 0:
-            raise TypeError("音视频合并：音频采样率必须为正数。")
+            raise TypeError("AV merge: audio sample rate must be positive.")
 
         try:
             waveform = torch.as_tensor(waveform)
         except Exception as exc:
-            raise TypeError("音视频合并：音频波形数据无效。") from exc
+            raise TypeError("AV merge: invalid audio waveform data.") from exc
         if waveform.ndim == 1:
             waveform = waveform.unsqueeze(0).unsqueeze(0)
         elif waveform.ndim == 2:
             waveform = waveform.unsqueeze(0)
         elif waveform.ndim != 3:
-            raise TypeError("音视频合并：音频波形维度无效。")
+            raise TypeError("AV merge: invalid audio waveform dimensions.")
         if waveform.shape[-1] == 0 or waveform.shape[1] == 0:
-            raise ValueError("音视频合并：音频不能为空。")
+            raise ValueError("AV merge: audio cannot be empty.")
         return {"waveform": waveform, "sample_rate": sample_rate}
 
     def _save_audio_to_wav(self, waveform, sample_rate, path):
@@ -190,38 +190,38 @@ class AudioVideoMerger:
             wav_file.setframerate(int(sample_rate))
             wav_file.writeframes(pcm.tobytes())
 
-    def merge(self, 图像, 音频, 帧率=24, 编码质量="快速", 保存视频=False):
-        if 图像 is None or getattr(图像, "ndim", 0) != 4 or 图像.shape[0] == 0:
-            raise ValueError("音视频合并：图像输入不能为空，且必须包含至少一帧。")
-        音频 = self._normalize_audio(音频)
+    def merge(self, image, audio, fps=24, encode_quality="fast", save_video=False):
+        if image is None or getattr(image, "ndim", 0) != 4 or image.shape[0] == 0:
+            raise ValueError("AV merge: image input cannot be empty and must contain at least one frame.")
+        audio = self._normalize_audio(audio)
 
         try:
-            fps = int(帧率)
+            fps = int(fps)
         except (TypeError, ValueError) as exc:
-            raise ValueError("音视频合并：帧率必须是正整数。") from exc
+            raise ValueError("AV merge: frame rate must be a positive integer.") from exc
         if fps <= 0:
-            raise ValueError("音视频合并：帧率必须是正整数。")
+            raise ValueError("AV merge: frame rate must be a positive integer.")
 
-        # 获取编码参数
-        preset_config = ENCODE_PRESETS.get(编码质量, ENCODE_PRESETS["快速"])
+        # Get encode params
+        preset_config = ENCODE_PRESETS.get(encode_quality, ENCODE_PRESETS["fast"])
         ffmpeg_preset = preset_config["preset"]
         ffmpeg_crf = preset_config["crf"]
 
         # Video dimensions - shape (N, H, W, C)
-        num_frames = 图像.shape[0]
-        height = 图像.shape[1]
-        width = 图像.shape[2]
+        num_frames = image.shape[0]
+        height = image.shape[1]
+        width = image.shape[2]
         
         # Pad to even dimensions (h264 yuv420p requirement)
         pad_right = width % 2
         pad_bottom = height % 2
         if pad_right or pad_bottom:
             pad_func = torch.nn.ReplicationPad2d((0, pad_right, 0, pad_bottom))
-            图像 = pad_func(图像.permute(0, 3, 1, 2)).permute(0, 2, 3, 1)
-            width = 图像.shape[2]
-            height = 图像.shape[1]
+            image = pad_func(image.permute(0, 3, 1, 2)).permute(0, 2, 3, 1)
+            width = image.shape[2]
+            height = image.shape[1]
 
-        target_path = self._output_path() if bool(保存视频) else self._temp_path()
+        target_path = self._output_path() if bool(save_video) else self._temp_path()
 
         # If no external ffmpeg executable is available, use ComfyUI's official
         # Video API. This keeps the node independently runnable without adding
@@ -229,8 +229,8 @@ class AudioVideoMerger:
         if ffmpeg_path is None:
             video = InputImpl.VideoFromComponents(
                 Types.VideoComponents(
-                    images=图像,
-                    audio=音频,
+                    images=image,
+                    audio=audio,
                     frame_rate=Fraction(fps),
                 )
             )
@@ -240,7 +240,7 @@ class AudioVideoMerger:
                 codec=Types.VideoCodec.H264,
             )
             output_video = InputImpl.VideoFromFile(target_path)
-            folder_type = "output" if bool(保存视频) else "temp"
+            folder_type = "output" if bool(save_video) else "temp"
             return {
                 # The frontend owns the preview widget. Keep this metadata
                 # custom so ComfyUI does not create its native video controls.
@@ -250,7 +250,7 @@ class AudioVideoMerger:
 
         audio_path = self._temp_audio_path()
         
-        self._save_audio_to_wav(音频["waveform"], 音频["sample_rate"], audio_path)
+        self._save_audio_to_wav(audio["waveform"], audio["sample_rate"], audio_path)
         
         # VHS-optimized ffmpeg command
         args = [
@@ -289,7 +289,7 @@ class AudioVideoMerger:
             
             try:
                 for i in range(num_frames):
-                    process.stdin.write(tensor_to_bytes(图像[i]))
+                    process.stdin.write(tensor_to_bytes(image[i]))
             except BrokenPipeError:
                 pass
             
@@ -298,7 +298,7 @@ class AudioVideoMerger:
             
             if process.returncode != 0:
                 stderr = process.stderr.read().decode('utf-8', errors='ignore')
-                raise RuntimeError(f"ffmpeg编码失败 (code {process.returncode}): {stderr}")
+                raise RuntimeError(f"ffmpeg encode failed (code {process.returncode}): {stderr}")
                 
         finally:
             try:
@@ -309,7 +309,7 @@ class AudioVideoMerger:
         
         output_video = InputImpl.VideoFromFile(target_path)
 
-        folder_type = "output" if bool(保存视频) else "temp"
+        folder_type = "output" if bool(save_video) else "temp"
         return {
             # Keep only lightweight media metadata; the custom JS widget
             # renders the video and ComfyUI must not create native controls.
@@ -323,6 +323,6 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GH_AudioVideoMerger": "保存视频",
+    "GH_AudioVideoMerger": "Save Video",
 }
 

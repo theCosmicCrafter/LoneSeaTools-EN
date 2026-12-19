@@ -18,7 +18,7 @@ MASK_VISIBLE_THRESHOLD = 0.02
 MASK_MIN_AREA_RATIO = 0.002
 MASK_EXPAND_PIXELS = 30
 MASK_FEATHER_PIXELS = 10
-REFERENCE_SIZE_OPTIONS = ["自动", "768", "1024", "1344", "1536", "2048"]
+REFERENCE_SIZE_OPTIONS = ["auto", "768", "1024", "1344", "1536", "2048"]
 RESTORE_INFO_TYPE = "QWEN_IMAGE_21_GH_RESTORE_INFO"
 
 
@@ -70,7 +70,7 @@ def _area_limited_size(width, height, max_area):
 
 
 def _reference_area(ref_image_size, image_count, latent_width, latent_height):
-    if ref_image_size != "自动":
+    if ref_image_size != "auto":
         return min(int(ref_image_size) ** 2, MAX_REFERENCE_AREA)
     if image_count <= 2:
         return min(latent_width * latent_height, MAX_REFERENCE_AREA)
@@ -206,12 +206,12 @@ class TextEncodeQwenImage21GH:
                 "negative_prompt": ("STRING", {"default": "", "multiline": True, "dynamicPrompts": True}),
                 "latent_width": ("INT", {"default": 1024, "min": ROUND_TO, "max": MAX_RESOLUTION, "step": ROUND_TO}),
                 "latent_height": ("INT", {"default": 1024, "min": ROUND_TO, "max": MAX_RESOLUTION, "step": ROUND_TO}),
-                "mode": (["裁剪", "填充"], {"default": "填充"}),
-                "ref_image_size": (REFERENCE_SIZE_OPTIONS, {"default": "自动"}),
+                "mode": (["crop", "pad"], {"default": "pad"}),
+                "ref_image_size": (REFERENCE_SIZE_OPTIONS, {"default": "auto"}),
             },
             "optional": {
                 "vae": ("VAE",),
-                "mask": ("MASK", {"tooltip": "图1的局部采样遮罩：白色区域修改，黑色区域保护。"}),
+                "mask": ("MASK", {"tooltip": "Local sampling mask for image1: white areas are edited, black areas are protected."}),
                 **{f"image_{index:02d}": ("IMAGE",) for index in range(1, MAX_IMAGES + 1)},
             },
         }
@@ -219,10 +219,10 @@ class TextEncodeQwenImage21GH:
     RETURN_TYPES = ("CONDITIONING", "CONDITIONING", "LATENT", RESTORE_INFO_TYPE)
     RETURN_NAMES = ("positive", "negative", "latent", "info")
     FUNCTION = "encode"
-    CATEGORY = "💧孤海工具箱/条件"
+    CATEGORY = "💧Goohai Toolbox/Conditioning"
     DESCRIPTION = "Qwen Image 2.1 conditioning with stable reference slots and aspect-safe reference sizing."
 
-    def encode(self, clip, prompt, negative_prompt, mode, latent_width, latent_height, vae=None, mask=None, ref_image_size="自动", **kwargs):
+    def encode(self, clip, prompt, negative_prompt, mode, latent_width, latent_height, vae=None, mask=None, ref_image_size="auto", **kwargs):
         latent_width = _round_latent_size(latent_width)
         latent_height = _round_latent_size(latent_height)
 
@@ -233,7 +233,7 @@ class TextEncodeQwenImage21GH:
         }
 
         if ref_image_size not in REFERENCE_SIZE_OPTIONS:
-            ref_image_size = "自动"
+            ref_image_size = "auto"
 
         primary = images.get(1)
         target_area = _reference_area(ref_image_size, len(images), latent_width, latent_height)
@@ -242,7 +242,7 @@ class TextEncodeQwenImage21GH:
             primary_matches_target = _cover_crop_is_small(
                 primary.shape[2], primary.shape[1], latent_width, latent_height
             )
-            if not primary_matches_target and ref_image_size == "自动" and len(images) <= 2:
+            if not primary_matches_target and ref_image_size == "auto" and len(images) <= 2:
                 # Preserve the original 1–2 image behavior: a far-aspect-ratio
                 # primary reference establishes the shared rounded area for
                 # the remaining reference images.
@@ -275,7 +275,7 @@ class TextEncodeQwenImage21GH:
                 continue
             if index == 1 and primary_matches_target:
                 width, height = latent_width, latent_height
-                if mode == "填充":
+                if mode == "pad":
                     prepared, restore_info = _resize_contain_black(image, width, height)
                     restore_info["mode"] = "padding"
                 else:
@@ -288,7 +288,7 @@ class TextEncodeQwenImage21GH:
             if index == 1 and _valid_mask(mask):
                 source_mask = _prepare_mask(mask, image.shape[2], image.shape[1])
                 if source_mask is not None:
-                    if primary_matches_target and mode == "填充":
+                    if primary_matches_target and mode == "pad":
                         prepared_mask = _resize_mask_contain(source_mask, width, height, restore_info)
                     else:
                         mask_crop = "center" if index == 1 else "disabled"
@@ -341,7 +341,7 @@ class RestoreQwenImage21GH:
     RETURN_TYPES = ("IMAGE",)
     RETURN_NAMES = ("image",)
     FUNCTION = "restore"
-    CATEGORY = "💧孤海工具箱/图像"
+    CATEGORY = "💧Goohai Toolbox/Image"
     DESCRIPTION = "Removes the black canvas added by Text Encode Qwen Image 2.1 GH fill mode."
 
     def restore(self, image, info):
@@ -370,6 +370,6 @@ NODE_CLASS_MAPPINGS = {
     "RestoreQwenImage21GH": RestoreQwenImage21GH,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "TextEncodeQwenImage21GH": "Qwen Image 2.1 文本编码 GH",
+    "TextEncodeQwenImage21GH": "Qwen Image 2.1 Text Encode GH",
     "RestoreQwenImage21GH": "Restore Qwen Image 2.1 GH",
 }

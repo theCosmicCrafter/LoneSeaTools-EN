@@ -20,9 +20,9 @@ class LoadImageGoohai:
             if os.path.isfile(os.path.join(input_dir, f))
         ]
         files = folder_paths.filter_files_content_types(files, ["image"])
-        image_files = sorted(f for f in files if f != "无")
-        files = ["无"] + image_files
-        default_image = image_files[0] if image_files else "无"
+        image_files = sorted(f for f in files if f != "none")
+        files = ["none"] + image_files
+        default_image = image_files[0] if image_files else "none"
         return {
             "required": {
                 "image": (files, {
@@ -31,19 +31,19 @@ class LoadImageGoohai:
                 }),
             },
             "optional": {
-                "保留透明通道": ("BOOLEAN", {
+                "keep_alpha": ("BOOLEAN", {
                     "default": False,
-                    "label_on": "开",
-                    "label_off": "关",
+                    "label_on": "on",
+                    "label_off": "off",
                 }),
                 "crop": ("STRING", {"default": "", "hidden": True, "socketless": True}),
             },
         }
 
     RETURN_TYPES = ("IMAGE", "MASK", "STRING")
-    RETURN_NAMES = ("图像", "遮罩", "文件名")
+    RETURN_NAMES = ("image", "mask", "filename")
     FUNCTION = "load_image"
-    CATEGORY = "💧孤海工具箱/图像"
+    CATEGORY = "💧Goohai Toolbox/Image"
 
     @staticmethod
     def _fix_orientation(img):
@@ -147,9 +147,9 @@ class LoadImageGoohai:
         if image is None:
             return True
         value = str(image).strip()
-        return not value or value == "无"
+        return not value or value == "none"
 
-    def load_image(self, image, 保留透明通道=False, crop=""):
+    def load_image(self, image, keep_alpha=False, crop=""):
         if self._is_empty_selection(image):
             return (None, None, "")
         try:
@@ -267,13 +267,13 @@ class LoadImageGoohai:
             if is_output and source_alpha is not None:
                 rgba_frame = frame_img.convert("RGBA")
                 rgba_frame.putalpha(source_alpha)
-                if 保留透明通道:
+                if keep_alpha:
                     frame = rgba_frame
                 else:
                     frame = self._composite_on_white(rgba_frame)
             elif preserve_clipspace_rgb:
                 frame = frame_img.convert("RGB")
-            elif 保留透明通道 and has_alpha:
+            elif keep_alpha and has_alpha:
                 frame = frame_img.convert("RGBA")
             elif has_alpha:
                 frame = self._composite_on_white(frame_img.convert("RGBA"))
@@ -343,7 +343,7 @@ class LoadImageGoohai:
         return left, top, right, bottom
 
     @classmethod
-    def IS_CHANGED(cls, image, 保留透明通道=False, crop=""):
+    def IS_CHANGED(cls, image, keep_alpha=False, crop=""):
         if cls._is_empty_selection(image):
             return "empty"
         try:
@@ -362,7 +362,7 @@ class LoadImageGoohai:
         return m.hexdigest()
 
     @classmethod
-    def VALIDATE_INPUTS(cls, image, 保留透明通道=False, crop=""):
+    def VALIDATE_INPUTS(cls, image, keep_alpha=False, crop=""):
         return True
 
 
@@ -371,5 +371,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "LoadImageGoohai": "加载图像 孤海",
+    "LoadImageGoohai": "Load Image (Goohai)",
 }

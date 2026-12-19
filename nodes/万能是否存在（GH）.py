@@ -21,7 +21,7 @@ MASK_VISIBLE_THRESHOLD = 0.02
 
 
 class GoohaiAnyExists:
-    """检测 Any 输入是否存在，并在空值时提供轻量类型占位值。"""
+    """Detect whether an Any input exists, providing a lightweight placeholder for empty values."""
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -31,9 +31,9 @@ class GoohaiAnyExists:
         }
 
     RETURN_TYPES = (ANY, "BOOLEAN")
-    RETURN_NAMES = ("Any", "布尔")
+    RETURN_NAMES = ("Any", "boolean")
     FUNCTION = "check"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧Goohai Toolbox/Logic"
 
     @classmethod
     def VALIDATE_INPUTS(cls, input_types):
@@ -58,7 +58,7 @@ class GoohaiAnyExists:
         if value is None or (ExecutionBlocker and isinstance(value, ExecutionBlocker)):
             return True
         if input_type == "MASK":
-            # 纯黑或仅含不可见低值残差的 MASK 视为空。
+            # A pure-black or near-invisible-residual MASK counts as empty.
             return cls._is_black_tensor(value)
         if input_type == "LATENT" and isinstance(value, dict) and "samples" in value:
             return cls._is_black_tensor(value.get("samples"))
@@ -66,7 +66,7 @@ class GoohaiAnyExists:
             return value == ""
         if isinstance(value, (list, tuple, dict, set)):
             return len(value) == 0
-        return False  # 0 和 False 均为有效内容
+        return False  # both 0 and False are valid content
 
     @staticmethod
     def _placeholder(input_type):
@@ -87,7 +87,7 @@ class GoohaiAnyExists:
             return {"samples": torch.zeros((1, 4, 1, 1), dtype=torch.float32)}
         if t in ("CONDITIONING", "CONDITION"):
             return []
-        # MODEL / CLIP / VAE 及未知复杂类型不能凭空构造有效对象。
+        # MODEL / CLIP / VAE and unknown complex types cannot be fabricated.
         return None
 
     @staticmethod
@@ -113,8 +113,8 @@ class GoohaiAnyExists:
         return "ANY"
 
     def check(self, Any=None, gh_input_type="ANY", **kwargs):
-        # 前端会把插槽显示名改成“图像/遮罩”等中文名称；ComfyUI
-        # 会用该名称作为执行参数名，因此这里兼容动态名称。
+        # The frontend may localize slot display names (e.g. image/mask); ComfyUI
+        # uses that name as the execution param name, so dynamic names are handled.
         if Any is None and kwargs:
             for key, value in kwargs.items():
                 if key != "gh_input_type":
@@ -137,7 +137,7 @@ class GoohaiAnyExists:
         empty = self._is_empty(Any, input_type)
         if not empty:
             return (Any, True)
-        # 空 MASK 保留清理后的原尺寸对象；None 则生成 64x64 黑遮罩。
+        # Empty MASK keeps the cleaned original-size object; None gets a 64x64 black mask.
         if input_type == "MASK" and Any is not None:
             return (Any, False)
         if Any is None and input_type == "ANY":
@@ -146,23 +146,23 @@ class GoohaiAnyExists:
 
 
 class GoohaiRouteBlocker:
-    """按开关透传、输出空值或静默阻断一条 Any 类型线路。"""
+    """Pass through, emit null, or silently block an Any-typed line by toggle."""
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "是否阻断": (
+                "block": (
                     "BOOLEAN",
                     {
                         "default": False,
-                        "label_on": "阻断",
-                        "label_off": "通过",
+                        "label_on": "Block",
+                        "label_off": "Pass",
                     },
                 ),
-                "阻断模式": (
-                    ["仅输出空值", "中断后续分支"],
-                    {"default": "仅输出空值"},
+                "block_mode": (
+                    ["output null only", "interrupt downstream"],
+                    {"default": "output null only"},
                 ),
             },
             "optional": {
@@ -173,20 +173,20 @@ class GoohaiRouteBlocker:
     RETURN_TYPES = (ANY,)
     RETURN_NAMES = ("any",)
     FUNCTION = "route"
-    CATEGORY = "💧孤海工具箱/逻辑"
+    CATEGORY = "💧Goohai Toolbox/Logic"
 
     @classmethod
     def VALIDATE_INPUTS(cls, input_types):
         return True
 
     @staticmethod
-    def route(any=None, 是否阻断=False, 阻断模式="仅输出空值"):
-        if not 是否阻断:
+    def route(any=None, block=False, block_mode="output null only"):
+        if not block:
             return (any,)
-        # 仅输出普通 None：下游仍会继续执行，由下游自行处理空值。
-        if 阻断模式 == "仅输出空值":
+        # Plain None output: downstream still runs and handles the null itself.
+        if block_mode == "output null only":
             return (None,)
-        # ComfyUI 原生的静默执行阻断，效果等同于 Ctrl+M 禁用后续线路。
+        # Native ComfyUI silent block, equivalent to Ctrl+M muting downstream.
         if isinstance(ExecutionBlocker, type):
             return (ExecutionBlocker(None),)
         return (None,)
@@ -197,6 +197,6 @@ NODE_CLASS_MAPPINGS = {
     "GoohaiRouteBlocker": GoohaiRouteBlocker,
 }
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GoohaiAnyExists": "万能是否存在(GH)",
-    "GoohaiRouteBlocker": "路由阻断",
+    "GoohaiAnyExists": "Universal Any-Exists (GH)",
+    "GoohaiRouteBlocker": "Route Blocker",
 }

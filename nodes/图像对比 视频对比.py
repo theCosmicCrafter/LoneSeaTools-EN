@@ -317,7 +317,7 @@ def _save_video_preview(value, side):
     else:
         save_to = getattr(value, "save_to", None)
         if not callable(save_to):
-            raise TypeError("无法将该输入识别或导出为视频")
+            raise TypeError("Cannot recognize or export this input as video")
         try:
             # New ComfyUI: explicitly request a browser-friendly MP4/H.264 file.
             from comfy_api.latest._util.video_types import VideoCodec, VideoContainer
@@ -368,8 +368,8 @@ class GHImageVideoComparer:
         return {
             "required": {},
             "optional": {
-                "media_a": (ANY, {"tooltip": "图像或视频 A（可选）"}),
-                "media_b": (ANY, {"tooltip": "图像或视频 B（可选）"}),
+                "media_a": (ANY, {"tooltip": "Image or video A (optional)"}),
+                "media_b": (ANY, {"tooltip": "Image or video B (optional)"}),
             },
             "hidden": {"prompt": "PROMPT", "extra_pnginfo": "EXTRA_PNGINFO", "unique_id": "UNIQUE_ID"},
         }
@@ -378,8 +378,8 @@ class GHImageVideoComparer:
     RETURN_NAMES = ()
     FUNCTION = "compare"
     OUTPUT_NODE = True
-    CATEGORY = "💧孤海工具箱/图像"
-    DESCRIPTION = "在节点内以滑动、左右双拼或上下双拼方式对比图像/视频。"
+    CATEGORY = "💧Goohai Toolbox/Image"
+    DESCRIPTION = "Compare images/videos inside the node via slider, side-by-side or stacked split."
 
     @classmethod
     def IS_CHANGED(cls, **kwargs):
@@ -396,7 +396,7 @@ class GHImageVideoComparer:
         kind_b = _media_kind(media_b)
         if media_a is not None and media_b is not None:
             if kind_a not in ("image", "video") or kind_b not in ("image", "video") or kind_a != kind_b:
-                raise TypeError("图像对比 视频对比 GH：A 与 B 必须是同一类型，不允许图像和视频混合输入。")
+                raise TypeError("Image/Video Comparer GH: A and B must be the same type - mixing image and video is not allowed.")
         return {
             "ui": {
                 "gh_compare": [{
@@ -413,5 +413,5 @@ NODE_CLASS_MAPPINGS = {
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GH_ImageVideoComparer": "图像对比 视频对比 GH",
+    "GH_ImageVideoComparer": "Image & Video Comparer GH",
 }

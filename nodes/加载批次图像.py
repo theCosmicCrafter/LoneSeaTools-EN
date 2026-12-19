@@ -4,171 +4,171 @@ import numpy as np
 from PIL import Image, ImageOps
 import folder_paths
 
-class 孤海加载批次图像:
-    """ 智能图像批次加载器，支持EXIF方向校正、格式筛选与图片总数统计 """
+class GoohaiBatchImageLoader:
+    """Smart image batch loader: EXIF orientation fix, format filter, image count"""
 
     def __init__(self):
-        self.内部计数器 = 0
-        self.历史模式 = None
-        self.递增总次数 = 0
-        self.重置递增标记 = False
+        self.counter = 0
+        self.last_mode = None
+        self.increment_count = 0
+        self.reset_increment_flag = False
 
     @classmethod
     def INPUT_TYPES(cls):
         return {
             "required": {
-                "文件夹路径": ("STRING", {
+                "folder_path": ("STRING", {
                     "default": "",
                     "folder_media": "",
-                    "display_name": "图片目录"
+                    "display_name": "Image directory"
                 }),
-                "起始索引": ("INT", {
+                "start_index": ("INT", {
                     "default": 0,
                     "min": 0,
-                    "display_name": "开始索引"
+                    "display_name": "Start index"
                 }),
-                "加载模式": (["单张模式", "递增模式"], {"default": "递增模式"}),
-                "保留透明通道": ("BOOLEAN", {
+                "load_mode": (["single", "incremental"], {"default": "incremental"}),
+                "keep_alpha": ("BOOLEAN", {
                     "default": False,
-                    "display_name": "RGBA模式"
+                    "display_name": "RGBA mode"
                 }),
-                "包含子文件夹": ("BOOLEAN", {
+                "include_subfolders": ("BOOLEAN", {
                     "default": True,
-                    "display_name": "扫描子目录"
+                    "display_name": "Scan subdirectories"
                 }),
-                "显示扩展名": ("BOOLEAN", {
+                "show_extension": ("BOOLEAN", {
                     "default": False,
-                    "display_name": "文件名含后缀"
+                    "display_name": "Filename with extension"
                 }),
-                "自定义扩展名": ("STRING", {
+                "custom_extension": ("STRING", {
                     "default": "",
-                    "display_name": "强制扩展名"
+                    "display_name": "Force extension"
                 }),
-                "重置递增": ("BOOLEAN", {
+                "reset_increment": ("BOOLEAN", {
                     "default": False,
-                    "display_name": "重置递增序号"
+                    "display_name": "Reset increment counter"
                 }),
-                # 新增功能1：随机种子（用于触发刷新）
+                # Added: random seed (triggers refresh only)
                 "seed": ("INT", {
                     "default": 0,
                     "min": 0,
                     "max": 0xffffffffffffffff,
-                    "display_name": "随机种子"
+                    "display_name": "Random seed"
                 }),
-                # 新增功能2：图像格式筛选
-                "图像筛选": (["全部", "JPG", "PNG", "BMP", "GIF", "TIFF", "Webp", "JPG和PNG"], {
-                    "default": "全部",
-                    "display_name": "图像筛选"
+                # Added: image format filter
+                "image_filter": (["all", "JPG", "PNG", "BMP", "GIF", "TIFF", "Webp", "JPG+PNG"], {
+                    "default": "all",
+                    "display_name": "Image filter"
                 }),
             }
         }
 
-    # 修改：增加一个“图像总数”的整数输出
+    # Change: added a "total images" int output
     RETURN_TYPES = ("IMAGE", "STRING", "STRING", "STRING", "STRING", "INT", "INT")
-    RETURN_NAMES = ("图像", "文件名", "图像路径", "扩展名", "路径+文件名", "序号", "图像总数")
-    FUNCTION = "加载图片"
-    CATEGORY = "💧孤海工具箱/图像"
+    RETURN_NAMES = ("image", "filename", "image_path", "extension", "path+filename", "index", "total_images")
+    FUNCTION = "load_image"
+    CATEGORY = "💧Goohai Toolbox/Image"
 
-    def 加载图片(self, 文件夹路径, 起始索引, 加载模式, 保留透明通道, 包含子文件夹, 显示扩展名, 自定义扩展名, 重置递增, seed, 图像筛选):
-        # 随机种子不参与实际计算，仅用于触发刷新（来自第一个代码）
-        # 实际逻辑开始
+    def load_image(self, folder_path, start_index, load_mode, keep_alpha, include_subfolders, show_extension, custom_extension, reset_increment, seed, image_filter):
+        # Random seed only triggers refresh, not computation
+        # Actual logic starts
 
-        # 处理模式切换和缓存清理
-        if self.历史模式 != 加载模式 or (重置递增 and not self.重置递增标记):
-            self.递增总次数 = 0
-            self.内部计数器 = max(起始索引, 0) if 加载模式 == "递增模式" else 0
-            self.历史模式 = 加载模式
-            self.重置递增标记 = True if 重置递增 else False
+        # Handle mode switch and cache reset
+        if self.last_mode != load_mode or (reset_increment and not self.reset_increment_flag):
+            self.increment_count = 0
+            self.counter = max(start_index, 0) if load_mode == "incremental" else 0
+            self.last_mode = load_mode
+            self.reset_increment_flag = True if reset_increment else False
 
-        # 根据“图像筛选”选项，确定有效的文件扩展名集合
-        有效后缀 = self.获取有效后缀(图像筛选)
+        # Resolve the valid extension set from the image filter
+        valid_exts = self.get_valid_exts(image_filter)
 
-        # 构建图片列表（传入筛选后的后缀集合）
-        图片列表 = self.遍历目录(文件夹路径, 包含子文件夹, 有效后缀)
-        if not 图片列表:
-            raise ValueError("❌❌ 目录中未发现符合筛选条件的图片文件")
-        总数 = len(图片列表)
+        # Build image list (filtered extensions)
+        image_list = self.walk_dir(folder_path, include_subfolders, valid_exts)
+        if not image_list:
+            raise ValueError("No image files matching the filter were found in the directory")
+        total = len(image_list)
 
-        # 特殊重置递增逻辑
-        if 重置递增 and 加载模式 == "递增模式":
-            self.递增总次数 = 0
-            实际索引 = 起始索引 % 总数
-            序号 = 实际索引 + 1
+        # Special reset-increment logic
+        if reset_increment and load_mode == "incremental":
+            self.increment_count = 0
+            actual_index = start_index % total
+            seq = actual_index + 1
         else:
-            # 常规递增逻辑
-            if 加载模式 == "递增模式":
-                self.递增总次数 += 1
-                实际索引 = (起始索引 + self.递增总次数 - 1) % 总数
-                序号 = self.递增总次数 % 总数 or 总数
-            else:  # 单张模式
-                实际索引 = 起始索引 % 总数
-                序号 = 实际索引 + 1
+            # Normal increment logic
+            if load_mode == "incremental":
+                self.increment_count += 1
+                actual_index = (start_index + self.increment_count - 1) % total
+                seq = self.increment_count % total or total
+            else:  # single mode
+                actual_index = start_index % total
+                seq = actual_index + 1
 
-        选中路径 = 图片列表[实际索引]
+        selected_path = image_list[actual_index]
 
-        # 图像处理（新增EXIF方向校正）
-        图像对象 = Image.open(选中路径)
-        # 应用EXIF方向信息自动旋转图像
-        图像对象 = ImageOps.exif_transpose(图像对象)
-        # 转换为指定通道模式
-        图像对象 = 图像对象.convert("RGBA" if 保留透明通道 else "RGB")
-        图像张量 = torch.from_numpy(np.array(图像对象).astype(np.float32) / 255.0)[None,]
+        # Image processing (with EXIF orientation fix)
+        img_obj = Image.open(selected_path)
+        # Auto-rotate via EXIF orientation
+        img_obj = ImageOps.exif_transpose(img_obj)
+        # Convert to the requested channel mode
+        img_obj = img_obj.convert("RGBA" if keep_alpha else "RGB")
+        img_tensor = torch.from_numpy(np.array(img_obj).astype(np.float32) / 255.0)[None,]
 
-        # 路径处理
-        基础路径 = os.path.normpath(文件夹路径)
-        相对路径 = os.path.relpath(选中路径, 基础路径).replace("\\", "/")
+        # Path handling
+        base_path = os.path.normpath(folder_path)
+        rel_path = os.path.relpath(selected_path, base_path).replace("\\", "/")
 
-        # 文件名处理
-        文件名带后缀 = os.path.basename(选中路径)
-        文件名 = 文件名带后缀 if 显示扩展名 else os.path.splitext(文件名带后缀)[0]
+        # Filename handling
+        filename_with_ext = os.path.basename(selected_path)
+        filename = filename_with_ext if show_extension else os.path.splitext(filename_with_ext)[0]
 
-        # 扩展名处理
-        原始扩展名 = os.path.splitext(文件名带后缀)[1][1:]
-        最终扩展名 = 自定义扩展名.strip() or 原始扩展名
+        # Extension handling
+        orig_ext = os.path.splitext(filename_with_ext)[1][1:]
+        final_ext = custom_extension.strip() or orig_ext
 
-        # 强制重置递增后重置标记
-        if 重置递增:
-            self.重置递增标记 = False
+        # Reset the flag after a forced increment reset
+        if reset_increment:
+            self.reset_increment_flag = False
 
-        # 返回结果，包括新增的“图像总数”
-        return (图像张量, 文件名, os.path.dirname(选中路径), 最终扩展名, 相对路径, 序号, 总数)
+        # Return results incl. the new "total images"
+        return (img_tensor, filename, os.path.dirname(selected_path), final_ext, rel_path, seq, total)
 
-    def 遍历目录(self, 路径, 包含子目录, 有效后缀集合):
-        """遍历目录，根据给定的有效后缀集合筛选文件"""
-        文件列表 = []
-        if os.path.isdir(路径):
-            walk_method = os.walk(路径) if 包含子目录 else [next(os.walk(路径))]
-            for 根目录, _, 文件 in walk_method:
-                文件列表.extend(
-                    os.path.join(根目录, f)
-                    for f in 文件
-                    if os.path.splitext(f)[-1].lower() in 有效后缀集合
+    def walk_dir(self, path, include_subdirs, valid_ext_set):
+        """Walk directory, filtering files by the given extension set"""
+        file_list = []
+        if os.path.isdir(path):
+            walk_method = os.walk(path) if include_subdirs else [next(os.walk(path))]
+            for root, _, files in walk_method:
+                file_list.extend(
+                    os.path.join(root, f)
+                    for f in files
+                    if os.path.splitext(f)[-1].lower() in valid_ext_set
                 )
-        return sorted(文件列表)
+        return sorted(file_list)
 
-    def 获取有效后缀(self, 筛选选项):
-        """根据图像筛选选项，返回对应的有效文件扩展名集合"""
-        所有支持后缀 = {'.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp', '.tiff', '.tif'}
+    def get_valid_exts(self, filter_opt):
+        """Return the valid extension set for the chosen image filter"""
+        all_supported_exts = {'.png', '.jpg', '.jpeg', '.bmp', '.gif', '.webp', '.tiff', '.tif'}
 
-        if 筛选选项 == "全部":
-            return 所有支持后缀
-        elif 筛选选项 == "JPG":
+        if filter_opt == "all":
+            return all_supported_exts
+        elif filter_opt == "JPG":
             return {'.jpg', '.jpeg'}
-        elif 筛选选项 == "PNG":
+        elif filter_opt == "PNG":
             return {'.png'}
-        elif 筛选选项 == "BMP":
+        elif filter_opt == "BMP":
             return {'.bmp'}
-        elif 筛选选项 == "GIF":
+        elif filter_opt == "GIF":
             return {'.gif'}
-        elif 筛选选项 == "TIFF":
+        elif filter_opt == "TIFF":
             return {'.tiff', '.tif'}
-        elif 筛选选项 == "Webp":
+        elif filter_opt == "Webp":
             return {'.webp'}
-        elif 筛选选项 == "JPG和PNG":
+        elif filter_opt == "JPG+PNG":
             return {'.jpg', '.jpeg', '.png'}
         else:
-            # 默认返回全部支持格式
-            return 所有支持后缀
+            # Default: all supported formats
+            return all_supported_exts
 
-NODE_CLASS_MAPPINGS = {"GuHai_ImageLoaderPro": 孤海加载批次图像}
-NODE_DISPLAY_NAME_MAPPINGS = {"GuHai_ImageLoaderPro": "孤海-加载批次图像"}
+NODE_CLASS_MAPPINGS = {"GuHai_ImageLoaderPro": GoohaiBatchImageLoader}
+NODE_DISPLAY_NAME_MAPPINGS = {"GuHai_ImageLoaderPro": "Goohai - Load Image Batch"}

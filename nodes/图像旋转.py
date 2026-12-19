@@ -8,43 +8,43 @@ class RotateImageNode:
         return {
             "required": {
                 "image": ("IMAGE",),
-                "旋转角度": (["-90", "0", "90", "180"], {"default": "0"})
+                "angle": (["-90", "0", "90", "180"], {"default": "0"})
             }
         }
     
     RETURN_TYPES = ("IMAGE",)
-    RETURN_NAMES = ("旋转后图像",)
+    RETURN_NAMES = ("image",)
     FUNCTION = "rotate_image"
-    CATEGORY = "💧孤海工具箱/图像"
-    DESCRIPTION = "孤海-图像旋转节点"
+    CATEGORY = "💧Goohai Toolbox/Image"
+    DESCRIPTION = "Goohai - Rotate Image node"
 
-    def rotate_image(self, image, 旋转角度):
-        angle = int(旋转角度)
+    def rotate_image(self, image, angle):
+        angle = int(angle)
         
-        # 0度直接返回原图
+        # 0 deg returns the source
         if angle == 0:
             return (image,)
         
-        # 将图像转换为tensor格式 (B,H,W,C)
+        # To tensor format (B,H,W,C)
         image_tensor = image.clone().detach()
         
-        # 旋转操作字典
+        # Rotation ops
         rotations = {
-            90: lambda x: torch.rot90(x, k=-1, dims=[1,2]),    # 顺时针90度
-            -90: lambda x: torch.rot90(x, k=1, dims=[1,2]),  # 逆时针90度
-            180: lambda x: torch.rot90(torch.rot90(x, k=1, dims=[1,2]), k=1, dims=[1,2])  # 180度
+            90: lambda x: torch.rot90(x, k=-1, dims=[1,2]),    # clockwise 90
+            -90: lambda x: torch.rot90(x, k=1, dims=[1,2]),  # counter-clockwise 90
+            180: lambda x: torch.rot90(torch.rot90(x, k=1, dims=[1,2]), k=1, dims=[1,2])  # 180 degrees
         }
         
-        # 执行旋转操作
+        # Run the rotation
         rotated = rotations[angle](image_tensor)
         
         return (rotated,)
 
-# 节点注册
+# Node registration
 NODE_CLASS_MAPPINGS = {
     "RotateImageNode": RotateImageNode
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "RotateImageNode": "孤海-图像旋转"
+    "RotateImageNode": "Goohai - Rotate Image"
 }

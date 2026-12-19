@@ -11,7 +11,7 @@ import torch
 
 class SaveImageJPG_GH:
     """
-    保存图像JPG 孤海
+    Save Image JPG - Goohai
     """
     
     @classmethod
@@ -19,352 +19,352 @@ class SaveImageJPG_GH:
 
         return {
             "required": {
-                "图像": ("IMAGE",),
-                "文件名前缀": ("STRING", {"default": "ComfyUI"}),
+                "image": ("IMAGE",),
+                "filename_prefix": ("STRING", {"default": "ComfyUI"}),
             },
         }
     
     RETURN_TYPES = ()
     RETURN_NAMES = ()
-    FUNCTION = "保存_jpg"
-    CATEGORY = "💧孤海工具箱/图像"
+    FUNCTION = "save_jpg"
+    CATEGORY = "💧Goohai Toolbox/Image"
     OUTPUT_NODE = True
-    DESCRIPTION = """保持图像画质不变，保存为体积非常小的JPG格式  
+    DESCRIPTION = """Save images as compact JPGs with no quality loss  
    
-自定义文件名变量：  
-① %date:yyyymmdd% - 年月日；%time:hhmmss% - 时分秒  
-② %INDEX% - 当前图片序号   
-③ %BATCH_SIZE% - 批次大小  
-④ %BATCH_INDEX% - 批次内序号   
-举例：  
- %date:yyyy年M月dd日%/测试_%time:hhmmss% → 在output下自动新建"2026年1月20日"文件夹，并保存为：测试_143022.jpg  
- %date:YYmmdd%/%date:mmdd%-%time:hhmmss% → 在output下新建"260120"文件夹，并保存为：0120-143022.jpg  
- （支持绝对路径）D:\桌面\批量输出\高清_%time:h时m分s秒% → D:\桌面\批量输出\高清_8时12分56秒.jpg
+Custom filename variables:  
+1) %date:yyyymmdd% - date; %time:hhmmss% - time  
+2) %INDEX% - current image index   
+3) %BATCH_SIZE% - batch size  
+4) %BATCH_INDEX% - index within batch   
+Examples:  
+ %date:yyyy-MM-dd%/test_%time:hhmmss% → creates folder "2026-01-20" under output, saves as: test_143022.jpg  
+ %date:YYmmdd%/%date:mmdd%-%time:hhmmss% → creates folder "260120" under output, saves as: 0120-143022.jpg  
+ (absolute paths OK) D:/Desktop/batch/hd_%time:HH-mm-ss% -> D:/Desktop/batch/hd_08-12-56.jpg
 """
     
-    def 保存_jpg(cls, 图像, 文件名前缀):
+    def save_jpg(cls, image, filename_prefix):
         """
-        保存图像为JPG格式，使用高质量压缩
+        Save image as JPG with high-quality compression
         """
-        # 处理文件名前缀中的路径分隔符
-        文件名前缀 = 文件名前缀.strip()
+        # Handle separators in filename prefix
+        filename_prefix = filename_prefix.strip()
         
-        # 获取当前时间
-        当前时间 = datetime.now()
+        # Get current time
+        now = datetime.now()
         
-        # 先处理日期时间变量
-        文件名前缀 = cls.处理日期时间变量(文件名前缀, 当前时间)
+        # Process date/time variables first
+        filename_prefix = cls.process_datetime_vars(filename_prefix, now)
         
-        # 检查是否是绝对路径
-        是否是绝对路径 = os.path.isabs(文件名前缀)
+        # Check for absolute path
+        is_absolute = os.path.isabs(filename_prefix)
         
-        # 分离路径和文件名
-        路径, 文件名模式 = cls.分离路径和文件名(文件名前缀, 是否是绝对路径)
+        # split_path_filename
+        path, filename_pattern = cls.split_path_filename(filename_prefix, is_absolute)
         
-        # 构建完整输出路径
-        if 是否是绝对路径:
-            # 绝对路径：直接使用指定路径
-            输出目录 = 路径
-            预览目录 = os.path.join("output", "preview_absolute")
+        # Build the full output path
+        if is_absolute:
+            # Absolute: use the given path
+            output_dir = path
+            preview_dir = os.path.join("output", "preview_absolute")
         else:
-            # 相对路径：在output目录下创建
-            输出目录 = os.path.join("output", 路径) if 路径 else "output"
-            预览目录 = 输出目录
+            # Relative: create under output/
+            output_dir = os.path.join("output", path) if path else "output"
+            preview_dir = output_dir
         
-        # 创建输出目录（包括子目录）
-        if not os.path.exists(输出目录):
-            os.makedirs(输出目录, exist_ok=True)
+        # Create output dir (incl. subdirs)
+        if not os.path.exists(output_dir):
+            os.makedirs(output_dir, exist_ok=True)
         
-        # 如果是绝对路径，创建预览目录
-        if 是否是绝对路径 and not os.path.exists(预览目录):
-            os.makedirs(预览目录, exist_ok=True)
+        # For absolute paths, create the preview dir
+        if is_absolute and not os.path.exists(preview_dir):
+            os.makedirs(preview_dir, exist_ok=True)
         
-        批次大小 = 图像.shape[0]
-        已保存图像列表 = []
+        batch_size = image.shape[0]
+        saved_images = []
         
-        for 索引 in range(批次大小):
-            # 获取单张图像
-            单张图像 = 图像[索引]
+        for index in range(batch_size):
+            # Get single image
+            single_image = image[index]
             
-            # 转换为[0, 255]范围的numpy数组
-            图像数组 = (单张图像.cpu().numpy() * 255).astype(np.uint8)
+            # Convert to [0,255] numpy array
+            img_array = (single_image.cpu().numpy() * 255).astype(np.uint8)
             
-            # 转换为PIL图像（确保是RGB格式）
-            if 图像数组.shape[-1] == 4:
-                # 处理RGBA图像，转换为RGB
-                pil图像 = Image.fromarray(图像数组).convert("RGB")
+            # Convert to PIL image (ensure RGB)
+            if img_array.shape[-1] == 4:
+                # RGBA -> RGB
+                pil_img = Image.fromarray(img_array).convert("RGB")
             else:
-                pil图像 = Image.fromarray(图像数组)
+                pil_img = Image.fromarray(img_array)
             
-            # 生成文件名
-            文件名 = cls.格式化文件名(文件名模式, 当前时间, 索引, 批次大小)
+            # Generate filename
+            filename = cls.format_filename(filename_pattern, now, index, batch_size)
             
-            # 确保文件名唯一
-            文件名完整 = cls.确保文件名唯一(输出目录, 文件名)
-            文件路径 = os.path.join(输出目录, 文件名完整)
+            # Ensure unique filename
+            filename_full = cls.ensure_unique_filename(output_dir, filename)
+            file_path = os.path.join(output_dir, filename_full)
             
-            # 使用高质量压缩保存图像
-            # 质量90，优化选项，子采样1（最高质量）
-            pil图像.save(文件路径, format="JPEG", quality=90, optimize=True, subsampling=1)
+            # Save with high-quality compression
+            # quality 90, optimize, subsampling 1 (max quality)
+            pil_img.save(file_path, format="JPEG", quality=90, optimize=True, subsampling=1)
             
-            # 如果是绝对路径，创建预览副本
-            if 是否是绝对路径:
-                预览文件路径 = os.path.join(预览目录, 文件名完整)
-                # 确保预览文件名唯一
-                预览文件名完整 = cls.确保文件名唯一(预览目录, 文件名)
-                预览文件路径 = os.path.join(预览目录, 预览文件名完整)
+            # For absolute paths, make a preview copy
+            if is_absolute:
+                preview_file_path = os.path.join(preview_dir, filename_full)
+                # Ensure unique preview filename
+                preview_filename_full = cls.ensure_unique_filename(preview_dir, filename)
+                preview_file_path = os.path.join(preview_dir, preview_filename_full)
                 
-                # 复制文件到预览目录
-                shutil.copy2(文件路径, 预览文件路径)
+                # Copy into preview dir
+                shutil.copy2(file_path, preview_file_path)
                 
-                # 记录保存的图像信息，用于预览
-                子文件夹 = "preview_absolute"
+                # Record saved image info for preview
+                subfolder = "preview_absolute"
             else:
-                # 相对路径：使用正常路径
-                子文件夹 = 路径 if 路径 else ""
+                # Relative: use the normal path
+                subfolder = path if path else ""
             
-            已保存图像列表.append({
-                "filename": 文件名完整 if not 是否是绝对路径 else 预览文件名完整,
-                "subfolder": 子文件夹,
+            saved_images.append({
+                "filename": filename_full if not is_absolute else preview_filename_full,
+                "subfolder": subfolder,
                 "type": "output"
             })
         
-        # 返回ComfyUI OUTPUT_NODE标准格式
+        # Return ComfyUI OUTPUT_NODE standard format
         return {
             "ui": {
-                "images": 已保存图像列表
+                "images": saved_images
             },
             "result": ()
         }
     
-    def 处理日期时间变量(cls, 字符串, 当前时间):
+    def process_datetime_vars(cls, text, now):
         """
-        处理字符串中的日期时间变量
+        Process date/time variables in the string
         """
-        # 处理日期变量 %date:格式%
-        def 替换日期变量(匹配):
-            格式 = 匹配.group(1)
-            return cls.自定义日期格式化(格式, 当前时间)
+        # Handle date vars %date:format%
+        def replace_date_var(m):
+            fmt = m.group(1)
+            return cls.format_date_custom(fmt, now)
         
-        # 处理时间变量 %time:格式%
-        def 替换时间变量(匹配):
-            格式 = 匹配.group(1)
-            return cls.自定义时间格式化(格式, 当前时间)
+        # Handle time vars %time:format%
+        def replace_time_var(m):
+            fmt = m.group(1)
+            return cls.format_time_custom(fmt, now)
         
-        # 替换日期变量
-        字符串 = re.sub(r'%date:([^%]+)%', 替换日期变量, 字符串, flags=re.IGNORECASE)
+        # Replace date variables
+        text = re.sub(r'%date:([^%]+)%', replace_date_var, text, flags=re.IGNORECASE)
         
-        # 替换时间变量
-        字符串 = re.sub(r'%time:([^%]+)%', 替换时间变量, 字符串, flags=re.IGNORECASE)
+        # Replace time variables
+        text = re.sub(r'%time:([^%]+)%', replace_time_var, text, flags=re.IGNORECASE)
         
-        return 字符串
+        return text
     
-    def 自定义日期格式化(cls, 格式, 当前时间):
+    def format_date_custom(cls, fmt, now):
         """
-        自定义日期格式化
+        format_date_custom
         """
-        # 获取日期组件
-        年 = 当前时间.year
-        月 = 当前时间.month
-        日 = 当前时间.day
+        # Get date components
+        year = now.year
+        month = now.month
+        day = now.day
         
-        # 替换格式代码（不区分大小写）
-        结果 = 格式
+        # Replace format codes (case-insensitive)
+        result = fmt
         
-        # 年份处理
-        结果 = 结果.replace('yyyy', f'{年:04d}').replace('YYYY', f'{年:04d}')  # 4位年份
-        结果 = 结果.replace('yy', f'{年 % 100:02d}').replace('YY', f'{年 % 100:02d}')  # 2位年份
+        # Year handling
+        result = result.replace('yyyy', f'{year:04d}').replace('YYYY', f'{year:04d}')  # 4-digit year
+        result = result.replace('yy', f'{year % 100:02d}').replace('YY', f'{year % 100:02d}')  # 2-digit year
         
-        # 月份处理
-        结果 = 结果.replace('MM', f'{月:02d}').replace('mm', f'{月:02d}')  # 2位月份
-        if 'M' in 结果 and 'MM' not in 结果:
-            结果 = 结果.replace('M', f'{月}')  # 1-2位月份
-        if 'm' in 结果 and 'mm' not in 结果:
-            结果 = 结果.replace('m', f'{月}')  # 1-2位月份
+        # Month handling
+        result = result.replace('MM', f'{month:02d}').replace('mm', f'{month:02d}')  # 2-digit month
+        if 'M' in result and 'MM' not in result:
+            result = result.replace('M', f'{month}')  # 1-2 digit month
+        if 'm' in result and 'mm' not in result:
+            result = result.replace('m', f'{month}')  # 1-2 digit month
         
-        # 日期处理
-        结果 = 结果.replace('DD', f'{日:02d}').replace('dd', f'{日:02d}')  # 2位日期
-        if 'D' in 结果 and 'DD' not in 结果:
-            结果 = 结果.replace('D', f'{日}')  # 1-2位日期
-        if 'd' in 结果 and 'dd' not in 结果:
-            结果 = 结果.replace('d', f'{日}')  # 1-2位日期
+        # Day handling
+        result = result.replace('DD', f'{day:02d}').replace('dd', f'{day:02d}')  # 2-digit day
+        if 'D' in result and 'DD' not in result:
+            result = result.replace('D', f'{day}')  # 1-2 digit day
+        if 'd' in result and 'dd' not in result:
+            result = result.replace('d', f'{day}')  # 1-2 digit day
         
-        return 结果
+        return result
     
-    def 自定义时间格式化(cls, 格式, 当前时间):
+    def format_time_custom(cls, fmt, now):
         """
-        自定义时间格式化
+        format_time_custom
         """
-        # 获取时间组件
-        小时 = 当前时间.hour
-        分钟 = 当前时间.minute
-        秒 = 当前时间.second
+        # Get time components
+        hour = now.hour
+        minute = now.minute
+        second = now.second
         
-        # 替换格式代码
-        结果 = 格式
+        # Replace format codes
+        result = fmt
         
-        # 小时处理
-        结果 = 结果.replace('HH', f'{小时:02d}').replace('hh', f'{小时:02d}')  # 2位小时
-        if 'H' in 结果 and 'HH' not in 结果:
-            结果 = 结果.replace('H', f'{小时}')  # 1-2位小时
-        if 'h' in 结果 and 'hh' not in 结果:
-            结果 = 结果.replace('h', f'{小时}')  # 1-2位小时
+        # Hour handling
+        result = result.replace('HH', f'{hour:02d}').replace('hh', f'{hour:02d}')  # 2-digit hour
+        if 'H' in result and 'HH' not in result:
+            result = result.replace('H', f'{hour}')  # 1-2 digit hour
+        if 'h' in result and 'hh' not in result:
+            result = result.replace('h', f'{hour}')  # 1-2 digit hour
         
-        # 分钟处理
-        结果 = 结果.replace('MM', f'{分钟:02d}').replace('mm', f'{分钟:02d}')  # 2位分钟
-        if 'M' in 结果 and 'MM' not in 结果:
-            结果 = 结果.replace('M', f'{分钟}')  # 1-2位分钟
-        if 'm' in 结果 and 'mm' not in 结果:
-            结果 = 结果.replace('m', f'{分钟}')  # 1-2位分钟
+        # Minute handling
+        result = result.replace('MM', f'{minute:02d}').replace('mm', f'{minute:02d}')  # 2-digit minute
+        if 'M' in result and 'MM' not in result:
+            result = result.replace('M', f'{minute}')  # 1-2 digit minute
+        if 'm' in result and 'mm' not in result:
+            result = result.replace('m', f'{minute}')  # 1-2 digit minute
         
-        # 秒处理
-        结果 = 结果.replace('SS', f'{秒:02d}').replace('ss', f'{秒:02d}')  # 2位秒
-        if 'S' in 结果 and 'SS' not in 结果:
-            结果 = 结果.replace('S', f'{秒}')  # 1-2位秒
-        if 's' in 结果 and 'ss' not in 结果:
-            结果 = 结果.replace('s', f'{秒}')  # 1-2位秒
+        # Second handling
+        result = result.replace('SS', f'{second:02d}').replace('ss', f'{second:02d}')  # 2-digit second
+        if 'S' in result and 'SS' not in result:
+            result = result.replace('S', f'{second}')  # 1-2 digit second
+        if 's' in result and 'ss' not in result:
+            result = result.replace('s', f'{second}')  # 1-2 digit second
         
-        return 结果
+        return result
     
-    def 清理路径(cls, 路径, 是否是绝对路径=False):
+    def clean_path(cls, path, is_absolute=False):
         """
-        清理路径中的非法字符，但保留路径分隔符和绝对路径中的冒号
+        Clean illegal chars from path, keep separators and drive colon
         """
-        if not 路径:
+        if not path:
             return ""
         
-        # 如果是绝对路径，需要特殊处理盘符后的冒号
-        if 是否是绝对路径 and ':' in 路径:
-            # 分离盘符和路径部分
-            盘符, 剩余路径 = 路径.split(':', 1)
-            盘符 += ':'  # 恢复冒号
+        # For absolute paths, special-case the drive-letter colon
+        if is_absolute and ':' in path:
+            # Split drive letter and path
+            drive, rest_path = path.split(':', 1)
+            drive += ':'  # restore colon
             
-            # 清理剩余路径部分
-            清理后的剩余路径 = cls.清理路径部分(剩余路径)
+            # Clean the remaining path parts
+            cleaned_rest = cls.clean_path_part(rest_path)
             
-            return 盘符 + 清理后的剩余路径
+            return drive + cleaned_rest
         else:
-            # 相对路径或没有盘符的路径
-            return cls.清理路径部分(路径)
+            # Relative or drive-less path
+            return cls.clean_path_part(path)
     
-    def 清理路径部分(cls, 路径):
+    def clean_path_part(cls, path):
         """
-        清理路径部分中的非法字符
+        Clean illegal chars in each path part
         """
-        # 按路径分隔符分割路径
-        路径部分 = 路径.replace('\\', '/').split('/')
+        # Split by path separator
+        path_parts = path.replace('\\', '/').split('/')
         
-        # 清理每个路径部分中的非法字符
-        清理后的路径部分 = []
-        for 部分 in 路径部分:
-            if 部分:  # 跳过空的部分
-                清理后的部分 = cls.移除文件名特殊字符(部分)
-                if 清理后的部分:  # 确保清理后不为空
-                    清理后的路径部分.append(清理后的部分)
+        # Clean illegal chars in each part
+        cleaned_parts = []
+        for part in path_parts:
+            if part:  # skip empty parts
+                cleaned_part = cls.strip_filename_chars(part)
+                if cleaned_part:  # ensure non-empty after cleaning
+                    cleaned_parts.append(cleaned_part)
         
-        # 重新组合路径
-        return '/'.join(清理后的路径部分)
+        # Rejoin the path
+        return '/'.join(cleaned_parts)
     
-    def 移除文件名特殊字符(cls, 字符串):
+    def strip_filename_chars(cls, text):
         """
-        移除文件名中不允许的特殊字符（不包括路径分隔符和绝对路径中的冒号）
+        Strip chars not allowed in filenames (excl. separators and drive colon)
         """
-        # Windows文件名中不允许的字符（不包括路径分隔符和冒号）
-        非法字符 = r'[<>"|?*]'
-        return re.sub(非法字符, '', 字符串)
+        # Chars not allowed in Windows filenames (excl. separators and colon)
+        illegal_chars = r'[<>"|?*]'
+        return re.sub(illegal_chars, '', text)
     
-    def 分离路径和文件名(cls, 路径字符串, 是否是绝对路径=False):
+    def split_path_filename(cls, path_str, is_absolute=False):
         """
-        分离路径和文件名
+        split_path_filename
         """
-        if not 路径字符串:
+        if not path_str:
             return "", "ComfyUI"
         
-        # 统一使用正斜杠
-        路径字符串 = 路径字符串.replace('\\', '/')
+        # Normalize to forward slashes
+        path_str = path_str.replace('\\', '/')
         
-        # 如果是绝对路径，需要特殊处理
-        if 是否是绝对路径:
-            # 绝对路径：直接分离路径和文件名
-            分割结果 = 路径字符串.rsplit('/', 1)
-            if len(分割结果) == 1:
-                路径 = 路径字符串
-                文件名 = "ComfyUI"
+        # For absolute paths, special-case
+        if is_absolute:
+            # Absolute: split path and filename directly
+            parts = path_str.rsplit('/', 1)
+            if len(parts) == 1:
+                path = path_str
+                filename = "ComfyUI"
             else:
-                路径 = 分割结果[0]
-                文件名 = 分割结果[1] if 分割结果[1] else "ComfyUI"
+                path = parts[0]
+                filename = parts[1] if parts[1] else "ComfyUI"
             
-            # 清理路径
-            路径 = cls.清理路径(路径, 是否是绝对路径)
+            # Clean path
+            path = cls.clean_path(path, is_absolute)
         else:
-            # 相对路径：原有逻辑
-            # 如果字符串以/结尾，说明是目录
-            if 路径字符串.endswith('/'):
-                路径 = 路径字符串.rstrip('/')
-                文件名 = "ComfyUI"
+            # Relative: original logic
+            # A trailing / means it is a directory
+            if path_str.endswith('/'):
+                path = path_str.rstrip('/')
+                filename = "ComfyUI"
             else:
-                # 分割路径和文件名
-                分割结果 = 路径字符串.rsplit('/', 1)
-                if len(分割结果) == 1:
-                    路径 = ""
-                    文件名 = 分割结果[0] if 分割结果[0] else "ComfyUI"
+                # Split path and filename
+                parts = path_str.rsplit('/', 1)
+                if len(parts) == 1:
+                    path = ""
+                    filename = parts[0] if parts[0] else "ComfyUI"
                 else:
-                    路径 = 分割结果[0]
-                    文件名 = 分割结果[1] if 分割结果[1] else "ComfyUI"
+                    path = parts[0]
+                    filename = parts[1] if parts[1] else "ComfyUI"
             
-            # 清理路径
-            路径 = cls.清理路径(路径, 是否是绝对路径)
+            # Clean path
+            path = cls.clean_path(path, is_absolute)
         
-        # 清理路径中的多余分隔符
-        路径 = 路径.rstrip('/')
+        # Strip extra separators
+        path = path.rstrip('/')
         
-        return 路径, 文件名
+        return path, filename
     
-    def 格式化文件名(cls, 文件名模式, 当前时间, 索引, 批次大小):
+    def format_filename(cls, filename_pattern, now, index, batch_size):
         """
-        格式化文件名，支持日期时间变量
+        Format filename, supports date/time variables
         """
-        # 先处理日期时间变量
-        文件名 = cls.处理日期时间变量(文件名模式, 当前时间)
+        # Process date/time variables first
+        filename = cls.process_datetime_vars(filename_pattern, now)
         
-        # 清理文件名中的非法字符
-        文件名 = cls.移除文件名特殊字符(文件名)
+        # Strip illegal filename chars
+        filename = cls.strip_filename_chars(filename)
         
-        # 替换自定义变量
-        文件名 = 文件名.replace("%INDEX%", f"{索引+1:03d}")
-        文件名 = 文件名.replace("%BATCH_SIZE%", f"{批次大小:03d}")
-        文件名 = 文件名.replace("%BATCH_INDEX%", f"{索引+1:03d}")
+        # Replace custom variables
+        filename = filename.replace("%INDEX%", f"{index+1:03d}")
+        filename = filename.replace("%BATCH_SIZE%", f"{batch_size:03d}")
+        filename = filename.replace("%BATCH_INDEX%", f"{index+1:03d}")
         
-        # 添加序号（如果批次大于1）
-        if 批次大小 > 1:
-            文件名主体, 扩展名 = os.path.splitext(文件名)
-            文件名 = f"{文件名主体}_{索引+1:03d}{扩展名}"
+        # Append index (when batch > 1)
+        if batch_size > 1:
+            stem, ext = os.path.splitext(filename)
+            filename = f"{stem}_{index+1:03d}{ext}"
         
-        # 确保有扩展名
-        if not 文件名.endswith('.jpg') and not 文件名.endswith('.jpeg'):
-            文件名 += '.jpg'
+        # Ensure extension
+        if not filename.endswith('.jpg') and not filename.endswith('.jpeg'):
+            filename += '.jpg'
         
-        return 文件名
+        return filename
     
-    def 确保文件名唯一(cls, 目录, 文件名):
+    def ensure_unique_filename(cls, directory, filename):
         """
-        确保文件名唯一，如果存在则添加序号
+        Ensure unique filename, appending a counter if it exists
         """
-        文件名主体, 扩展名 = os.path.splitext(文件名)
-        序号 = 1
-        新文件名 = 文件名
+        stem, ext = os.path.splitext(filename)
+        seq = 1
+        new_filename = filename
         
-        while os.path.exists(os.path.join(目录, 新文件名)):
-            新文件名 = f"{文件名主体}_{序号:03d}{扩展名}"
-            序号 += 1
+        while os.path.exists(os.path.join(directory, new_filename)):
+            new_filename = f"{stem}_{seq:03d}{ext}"
+            seq += 1
         
-        return 新文件名
+        return new_filename
 
-# 节点注册映射
+# Node registration mapping
 NODE_CLASS_MAPPINGS = {
     "SaveImageJPG_GH": SaveImageJPG_GH
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "SaveImageJPG_GH": "保存图像JPG 孤海"
+    "SaveImageJPG_GH": "Save Image JPG"
 }

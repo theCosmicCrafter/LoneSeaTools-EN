@@ -80,7 +80,7 @@ def _llama_install_target() -> dict[str, str | bool]:
     elif system == "Linux" and machine in {"amd64", "x86_64"}:
         os_marker, wheel_platform = "-linux-", "linux_x86_64"
     else:
-        result["reason"] = "当前系统或 CPU 架构没有可自动选择的官方 wheel。"
+        result["reason"] = "No official wheel can be auto-selected for this system or CPU architecture."
         return result
     try:
         import torch
@@ -89,7 +89,7 @@ def _llama_install_target() -> dict[str, str | bool]:
         cuda_version = ""
     cuda_match = re.match(r"(\d+)\.(\d+)", cuda_version)
     if not cuda_match:
-        result["reason"] = "未检测到 PyTorch CUDA 环境，无法安全选择 GPU wheel。"
+        result["reason"] = "No PyTorch CUDA environment detected; cannot safely pick a GPU wheel."
         return result
     backend = f"cu{cuda_match.group(1)}{cuda_match.group(2)}"
     result.update({
@@ -110,16 +110,16 @@ def _llama_dependency_status() -> dict[str, object]:
         installed_version = ""
     reasons: list[str] = []
     if not installed_version:
-        reasons.append("当前未安装 llama-cpp-python")
+        reasons.append("llama-cpp-python is not installed")
     elif _version_tuple(installed_version) < _LLAMA_CPP_MIN_VERSION:
-        reasons.append(f"当前 llama-cpp-python 版本：{installed_version}")
+        reasons.append(f"Current llama-cpp-python version: {installed_version}")
     if importlib.util.find_spec("diskcache") is None:
-        reasons.append("缺少运行依赖：diskcache")
+        reasons.append("Missing runtime dependency: diskcache")
     return {
         **target,
         "installed_version": installed_version or None,
         "needs_install": bool(reasons),
-        "reason": "；".join(reasons) or "依赖可用",
+        "reason": "; ".join(reasons) or "dependencies OK",
         "minimum_version": "0.3.48",
     }
 
@@ -146,13 +146,13 @@ def _find_llama_wheel(target: dict[str, object]) -> tuple[str, str]:
                 "https://github.com/JamePeng/llama-cpp-python/releases/download/"
             ):
                 return url, name
-    raise RuntimeError("官方发布页没有找到与当前系统、Python 和 CUDA 完全匹配的 wheel。")
+    raise RuntimeError("No wheel fully matching this system, Python and CUDA was found on the official release page.")
 
 
 def _install_llama_cpp() -> dict[str, object]:
     target = _llama_install_target()
     if not target.get("supported"):
-        raise RuntimeError(str(target.get("reason") or "当前环境不支持自动安装。"))
+        raise RuntimeError(str(target.get("reason") or "This environment does not support auto-install."))
     wheel_url, wheel_name = _find_llama_wheel(target)
     command = [
         sys.executable,
@@ -178,11 +178,11 @@ def _install_llama_cpp() -> dict[str, object]:
     )
     output = "\n".join(part.strip() for part in (completed.stdout, completed.stderr) if part.strip())
     if completed.returncode != 0:
-        raise RuntimeError(f"pip 安装失败（退出码 {completed.returncode}）：\n{output[-4000:]}")
+        raise RuntimeError(f"pip install failed (exit code {completed.returncode}):\n{output[-4000:]}")
     return {
         "success": True,
         "wheel": wheel_name,
-        "message": "llama-cpp-python 安装完成。请完全重启 ComfyUI 后再使用该节点。",
+        "message": "llama-cpp-python installed. Fully restart ComfyUI before using this node.",
     }
 
 
@@ -198,9 +198,9 @@ async def qwen_image_install_llama(request):
     except Exception:
         payload = {}
     if payload.get("confirm") is not True:
-        return web.json_response({"success": False, "message": "安装请求缺少用户确认。"}, status=400)
+        return web.json_response({"success": False, "message": "Install request missing user confirmation."}, status=400)
     if _LLAMA_CPP_INSTALL_LOCK.locked():
-        return web.json_response({"success": False, "message": "安装任务正在运行。"}, status=409)
+        return web.json_response({"success": False, "message": "An install task is already running."}, status=409)
     async with _LLAMA_CPP_INSTALL_LOCK:
         try:
             result = await asyncio.to_thread(_install_llama_cpp)
@@ -247,10 +247,10 @@ def _preferred(choices: list[str], marker: str) -> str:
 def _resolve(display: str, mmproj: bool) -> str:
     path = folder_paths.get_full_path("LLM", display)
     if path is None:
-        raise ValueError(f"找不到所选模型：{display}")
+        raise ValueError(f"Selected model not found: {display}")
     is_mmproj = "mmproj" in Path(display).name.casefold()
     if is_mmproj != bool(mmproj):
-        raise ValueError(f"模型类型不匹配：{display}")
+        raise ValueError(f"Model type mismatch: {display}")
     return path
 
 
@@ -259,26 +259,26 @@ class QwenImagePromptOptimizer:
     def INPUT_TYPES(cls):
         t2i, mmproj = _all_choices()
         if not t2i:
-            t2i = ["未找到 GGUF 模型"]
+            t2i = ["No GGUF models found"]
         if not mmproj:
-            mmproj = ["未找到 mmproj GGUF 模型"]
+            mmproj = ["No mmproj GGUF models found"]
         return {
             "required": {
-                "用户提示词": ("STRING", {"default": "", "multiline": True, "dynamicPrompts": False}),
-                "文生图模型": (t2i, {"default": _preferred(t2i, "PE-T2I")}),
-                "图生图模型": (t2i, {"default": _preferred(t2i, "PE-I2I")}),
-                "视觉模型": (mmproj, {"default": _preferred(mmproj, "PE-I2I")}),
-                "输出语言": (["自动", "中文", "English"], {"default": "自动"}),
-                "透明背景": ("BOOLEAN", {"default": False}),
-                "种子值": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFF}),
-                "种子模式": (["固定", "随机"], {"default": "固定"}),
-                "卸载模型": (["自动", "保持加载", "运行后自动卸载", "运行前后自动卸载"], {"default": "自动"}),
+                "user_prompt": ("STRING", {"default": "", "multiline": True, "dynamicPrompts": False}),
+                "t2i_model": (t2i, {"default": _preferred(t2i, "PE-T2I")}),
+                "i2i_model": (t2i, {"default": _preferred(t2i, "PE-I2I")}),
+                "vision_model": (mmproj, {"default": _preferred(mmproj, "PE-I2I")}),
+                "output_language": (["auto", "Chinese", "English"], {"default": "auto"}),
+                "transparent_bg": ("BOOLEAN", {"default": False}),
+                "seed": ("INT", {"default": 0, "min": 0, "max": 0xFFFFFFFF}),
+                "seed_mode": (["fixed", "random"], {"default": "fixed"}),
+                "unload_mode": (["auto", "keep loaded", "unload after run", "unload before+after run"], {"default": "auto"}),
             },
             "optional": {
-                **{f"图像_{index:02d}": ("IMAGE",) for index in range(1, 11)},
-                "自定义skill": ("STRING", {
+                **{f"image_{index:02d}": ("IMAGE",) for index in range(1, 11)},
+                "custom_skill": ("STRING", {
                     "forceInput": True,
-                    "tooltip": "连接自定义 skill 或一句简单要求作为系统提示词；未连接或文本为空时使用内置系统提示词。输出格式由节点自动处理，输出语言和透明背景仍由节点控制。",
+                    "tooltip": "Connect a custom skill or a simple requirement as the system prompt; when unconnected or empty the built-in system prompt is used. Output format is handled by the node; output language and transparent background are still node-controlled.",
                 }),
             },
             "hidden": {
@@ -288,56 +288,56 @@ class QwenImagePromptOptimizer:
         }
 
     RETURN_TYPES = ("STRING", "STRING", "BOOLEAN")
-    RETURN_NAMES = ("prompt", "json", "是否反推")
+    RETURN_NAMES = ("prompt", "json", "is_reverse")
     FUNCTION = "optimize"
-    CATEGORY = "💧孤海工具箱/提示词"
+    CATEGORY = "💧Goohai Toolbox/Prompt"
 
     @classmethod
-    def IS_CHANGED(cls, 种子值=0, **kwargs):
-        return max(0, min(0xFFFFFFFF, int(种子值)))
+    def IS_CHANGED(cls, seed=0, **kwargs):
+        return max(0, min(0xFFFFFFFF, int(seed)))
 
     def optimize(
         self,
-        用户提示词,
-        文生图模型,
-        图生图模型,
-        视觉模型,
-        输出语言,
-        透明背景,
-        种子值,
-        种子模式="固定",
-        卸载模型="自动",
+        user_prompt,
+        t2i_model,
+        i2i_model,
+        vision_model,
+        output_language,
+        transparent_bg,
+        seed,
+        seed_mode="fixed",
+        unload_mode="auto",
         unique_id=None,
-        自定义skill=None,
+        custom_skill=None,
         goohai_bypass=False,
         **kwargs,
     ):
         if goohai_bypass:
-            user_prompt = "" if 用户提示词 is None else str(用户提示词)
+            user_prompt = "" if user_prompt is None else str(user_prompt)
             return (user_prompt, user_prompt, False)
 
-        if isinstance(卸载模型, bool):
-            卸载模型 = "运行后自动卸载" if 卸载模型 else "保持加载"
+        if isinstance(unload_mode, bool):
+            unload_mode = "unload after run" if unload_mode else "keep loaded"
         images = collect_images(kwargs)
         has_images = bool(images)
-        reverse_mode = has_images and not str(用户提示词 or "").strip()
+        reverse_mode = has_images and not str(user_prompt or "").strip()
         if reverse_mode:
-            model_display = 文生图模型
+            model_display = t2i_model
             base_system = REVERSE_SYSTEM_PROMPT
-            prompt_input = reverse_prompt_instruction(bool(透明背景))
+            prompt_input = reverse_prompt_instruction(bool(transparent_bg))
         elif has_images:
-            model_display = 图生图模型
+            model_display = i2i_model
             base_system = I2I_SYSTEM_PROMPT
-            prompt_input = str(用户提示词 or "").strip()
+            prompt_input = str(user_prompt or "").strip()
         else:
-            model_display = 文生图模型
+            model_display = t2i_model
             base_system = T2I_SYSTEM_PROMPT
-            prompt_input = str(用户提示词 or "").strip()
+            prompt_input = str(user_prompt or "").strip()
 
-        if 透明背景 and not reverse_mode:
-            prompt_input = rewrite_user_prompt_for_transparency(用户提示词, True)
+        if transparent_bg and not reverse_mode:
+            prompt_input = rewrite_user_prompt_for_transparency(user_prompt, True)
 
-        custom_system = str(自定义skill or "")
+        custom_system = str(custom_skill or "")
         normalized_skill = " ".join(custom_system.lstrip("\ufeff").split())
         if normalized_skill and normalized_skill != " ".join(base_system.split()):
             base_system = (
@@ -358,15 +358,15 @@ class QwenImagePromptOptimizer:
             )
         system_prompt = _rewrite_language_rules(
             base_system,
-            输出语言,
-            str(用户提示词 or ""),
-            transparent_background=bool(透明背景),
+            output_language,
+            str(user_prompt or ""),
+            transparent_background=bool(transparent_bg),
             reverse_mode=reverse_mode,
         )
         model_path = _resolve(model_display, mmproj=False)
-        mmproj_path = _resolve(视觉模型, mmproj=True)
+        mmproj_path = _resolve(vision_model, mmproj=True)
 
-        seed = max(0, min(0xFFFFFFFF, int(种子值)))
+        seed = max(0, min(0xFFFFFFFF, int(seed)))
 
         result = QwenImageRuntime.complete(
             model_path=model_path,
@@ -376,21 +376,21 @@ class QwenImagePromptOptimizer:
             images=images,
             prompt_mode="I2I" if (has_images and not reverse_mode) else "T2I",
             seed=seed,
-            unload_mode=卸载模型,
+            unload_mode=unload_mode,
             reverse_mode=reverse_mode,
-            output_language=输出语言,
-            original_user_prompt=str(用户提示词 or ""),
-            transparent_background=bool(透明背景),
+            output_language=output_language,
+            original_user_prompt=str(user_prompt or ""),
+            transparent_background=bool(transparent_bg),
         )
         return {
             "ui": {"seed": [seed]},
             "result": (
-                prompt_text_from_result(result, bool(透明背景)),
-                json_text_from_result(result, bool(透明背景)),
+                prompt_text_from_result(result, bool(transparent_bg)),
+                json_text_from_result(result, bool(transparent_bg)),
                 reverse_mode,
             ),
         }
 
 
 NODE_CLASS_MAPPINGS = {"QwenImagePromptOptimizer": QwenImagePromptOptimizer}
-NODE_DISPLAY_NAME_MAPPINGS = {"QwenImagePromptOptimizer": "Qwen image 2.1 提示词优化"}
+NODE_DISPLAY_NAME_MAPPINGS = {"QwenImagePromptOptimizer": "Qwen Image 2.1 Prompt Optimizer"}

@@ -247,7 +247,7 @@ def load_model(path, dtype=torch.bfloat16, state_dict=None, metadata=None):
     if state_dict is None:
         state_dict, metadata = comfy.utils.load_torch_file(path, return_metadata=True)
     if not metadata or metadata.get("model") != "kandinsky_image_sr_2.0":
-        raise ValueError(f"{os.path.basename(path)} 不是兼容的 Kandinsky ImageSR 2.0 模型，请选择 bf16 或 int8_convrot safetensors 文件")
+        raise ValueError(f"{os.path.basename(path)} is not a compatible Kandinsky ImageSR 2.0 model — choose a bf16 or int8_convrot safetensors file")
     arch = json.loads(metadata["architecture"])
     if arch.pop("visual_cond"):
         raise ValueError("visual_cond checkpoints are not supported")
@@ -466,7 +466,7 @@ def validate_vae(vae):
         and stage.encoder.num_resolutions == 4 and stage.decoder.num_resolutions == 4
     )
     if not valid:
-        raise ValueError("Kandinsky 图像超分需要 FLUX.1 的 ae VAE，请选择 ae.safetensors 或外接兼容的 FLUX.1 VAE。")
+        raise ValueError("Kandinsky Image SR requires the FLUX.1 ae VAE — choose ae.safetensors or connect a compatible FLUX.1 VAE.")
 
 
 def tile_positions(length, tile, stride):
@@ -550,11 +550,11 @@ def upscale_image(model, vae, image, factor, creativity, progress):
 def upscale(model, vae, images, input_long_edge, factor, creativity):
     validate_vae(vae)
     if images.ndim != 4 or images.shape[-1] not in (3, 4) or min(images.shape[:3]) < 1:
-        raise ValueError("Kandinsky 图像超分需要非空 RGB 或 RGBA 图像（IMAGE）。")
+        raise ValueError("Kandinsky Image SR requires a non-empty RGB or RGBA image (IMAGE).")
     if not 0 <= creativity <= 8:
-        raise ValueError("创造力必须在 0～8 之间。")
+        raise ValueError("Creativity must be between 0 and 8.")
     if factor not in (2, 4, 8, 16):
-        raise ValueError("放大倍数必须是2x、4x、8x或16x。")
+        raise ValueError("Scale factor must be 2x, 4x, 8x or 16x.")
     width, height = images.shape[2], images.shape[1]
     output_size, stages = plan_upscale(width, height, input_long_edge, factor, creativity)
     total = 0
@@ -563,7 +563,7 @@ def upscale(model, vae, images, input_long_edge, factor, creativity):
         total += len(tops) * len(lefts)
     progress = comfy.utils.ProgressBar(images.shape[0] * total)
     log.info("Kandinsky GH: %dx%d → %dx%d; %s", width, height, *output_size,
-             " → ".join(f"输入{w}x{h}, {scale}x, 创造力{strength}" for w, h, scale, strength in stages))
+             " → ".join(f"input {w}x{h}, {scale}x, creativity {strength}" for w, h, scale, strength in stages))
     outputs = []
     transparent = [bool((image[..., 3] < 0.99).any()) for image in images] if images.shape[-1] == 4 else [False] * images.shape[0]
     rgba_output = any(transparent)
@@ -595,64 +595,64 @@ def _default_file(files, basename):
     return next((name for name in files if os.path.basename(name) == basename), files[0] if files else None)
 
 
-class 加载kandinsky模型(io.ComfyNode):
+class LoadKandinskyModel(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         files = _model_files()
         return io.Schema(
-            node_id="加载kandinsky模型", category="💧孤海工具箱/图像",
-            description="加载 Kandinsky ImageSR 2.0 bf16/int8 模型，接口兼容原 Kandinsky Image SR 节点。",
-            inputs=[io.Combo.Input("模型", options=files,
+            node_id="加载kandinsky模型", category="💧Goohai Toolbox/Image",
+            description="Load Kandinsky ImageSR 2.0 bf16/int8 model; API-compatible with the original Kandinsky Image SR node.",
+            inputs=[io.Combo.Input("model", options=files,
                                    default=_default_file(files, "kandinsky_image_sr_2.0_bf16.safetensors"))],
-            outputs=[KandinskyModel.Output("模型")],
+            outputs=[KandinskyModel.Output("model")],
         )
 
     @classmethod
-    def execute(cls, 模型):
-        return io.NodeOutput(load_model(folder_paths.get_full_path_or_raise("diffusion_models", 模型)))
+    def execute(cls, model):
+        return io.NodeOutput(load_model(folder_paths.get_full_path_or_raise("diffusion_models", model)))
 
 
-class Kandinsky图像超分(io.ComfyNode):
+class KandinskyImageSR(io.ComfyNode):
     @classmethod
     def define_schema(cls):
         models = _model_files()
         vaes = folder_paths.get_filename_list("vae")
         return io.Schema(
-            node_id="Kandinsky图像超分", display_name="Kandinsky 图像超分", category="💧孤海工具箱/图像",
+            node_id="Kandinsky图像超分", display_name="Kandinsky Image SR", category="💧Goohai Toolbox/Image",
             inputs=[
                 io.Image.Input("image"),
-                io.MultiType.Input(io.Combo.Input("模型", options=models,
+                io.MultiType.Input(io.Combo.Input("model", options=models,
                                    default=_default_file(models, "kandinsky_image_sr_2.0_bf16.safetensors")),
                                    [KandinskyModel]),
                 io.MultiType.Input(io.Combo.Input("VAE", options=vaes, default=_default_file(vaes, "ae.safetensors")),
                                    [io.Vae]),
-                io.Combo.Input("放大倍数", options=["2x", "4x", "8x", "16x"], default="4x", socketless=True),
-                io.Int.Input("创造力", default=4, min=0, max=8, socketless=True),
-                io.Int.Input("输入长边", default=1024, min=0, max=2048, step=128,
+                io.Combo.Input("scale", options=["2x", "4x", "8x", "16x"], default="4x", socketless=True),
+                io.Int.Input("creativity", default=4, min=0, max=8, socketless=True),
+                io.Int.Input("input_long_side", default=1024, min=0, max=2048, step=128,
                              display_mode=io.NumberDisplay.slider),
             ],
-            outputs=[io.Image.Output("图像")],
+            outputs=[io.Image.Output("image")],
             hidden=[io.Hidden.unique_id, io.Hidden.dynprompt], enable_expand=True,
         )
 
     @classmethod
-    def validate_inputs(cls, 模型, VAE, 输入长边):
+    def validate_inputs(cls, model, VAE, input_long_side):
         # Clamp the size at execution and resolve only the model sources actually used.
         return True
 
     @classmethod
-    def execute(cls, image, 模型, VAE, 放大倍数, 创造力, 输入长边):
-        if not isinstance(模型, str) and not isinstance(VAE, str):
-            return io.NodeOutput(upscale(模型, VAE, image, 输入长边, {"2x": 2, "4x": 4, "8x": 8, "16x": 16}[放大倍数], 创造力))
+    def execute(cls, image, model, VAE, scale, creativity, input_long_side):
+        if not isinstance(model, str) and not isinstance(VAE, str):
+            return io.NodeOutput(upscale(model, VAE, image, input_long_side, {"2x": 2, "4x": 4, "8x": 8, "16x": 16}[scale], creativity))
         graph = GraphBuilder()
         owner = cls.hidden.unique_id
         inputs = cls.hidden.dynprompt.get_node(owner)["inputs"]
-        if isinstance(模型, str):
-            model_node = graph.node("加载kandinsky模型", id="model", 模型=模型)
+        if isinstance(model, str):
+            model_node = graph.node("加载kandinsky模型", id="model", model=model)
             model_node.set_override_display_id(owner)
             model = model_node.out(0)
         else:
-            model = inputs["模型"]
+            model = inputs["model"]
         if isinstance(VAE, str):
             vae_node = graph.node("VAELoader", id="vae", vae_name=VAE)
             vae_node.set_override_display_id(owner)
@@ -660,16 +660,16 @@ class Kandinsky图像超分(io.ComfyNode):
         else:
             vae = inputs["VAE"]
         # Reuse this node after resolving the loaders; no separately registered executor is needed.
-        run = graph.node("Kandinsky图像超分", id="upscale", image=inputs["image"], 模型=model, VAE=vae,
-                         放大倍数=放大倍数, 输入长边=max(0, min(2048, int(输入长边))), 创造力=创造力)
+        run = graph.node("Kandinsky图像超分", id="upscale", image=inputs["image"], model=model, VAE=vae,
+                         scale=scale, input_long_side=max(0, min(2048, int(input_long_side))), creativity=creativity)
         run.set_override_display_id(owner)
         return io.NodeOutput(run.out(0), expand=graph.finalize())
 
 
 NODE_CLASS_MAPPINGS = {
-    "加载kandinsky模型": 加载kandinsky模型,
-    "Kandinsky图像超分": Kandinsky图像超分,
+    "加载kandinsky模型": LoadKandinskyModel,
+    "Kandinsky图像超分": KandinskyImageSR,
 }
 
 
-NODE_DISPLAY_NAME_MAPPINGS = {"Kandinsky图像超分": "Kandinsky 图像超分"}
+NODE_DISPLAY_NAME_MAPPINGS = {"Kandinsky图像超分": "Kandinsky Image SR"}
