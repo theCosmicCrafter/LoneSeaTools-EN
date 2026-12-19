@@ -104,9 +104,9 @@ class GoohaiImageBatchCombine:
 
 # Register node
 NODE_CLASS_MAPPINGS = {
-    "GoohaiImageBatchCombine": GoohaiImageBatchCombine
+    "孤海图像组合批次": GoohaiImageBatchCombine
 }
 
 NODE_DISPLAY_NAME_MAPPINGS = {
-    "GoohaiImageBatchCombine": "Goohai - Image Batch Combine"
+    "孤海图像组合批次": "Goohai - Image Batch Combine"
 }
