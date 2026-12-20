@@ -127,7 +127,7 @@ def _llama_dependency_status() -> dict[str, object]:
 def _find_llama_wheel(target: dict[str, object]) -> tuple[str, str]:
     request = urllib.request.Request(
         _LLAMA_CPP_API_URL,
-        headers={"Accept": "application/vnd.github+json", "User-Agent": "Goohaitools-comfyui"},
+        headers={"Accept": "application/vnd.github+json", "User-Agent": "LoneSeaTools-EN"},
     )
     with urllib.request.urlopen(request, timeout=30) as response:
         releases = json.load(response)

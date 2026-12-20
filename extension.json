@@ -1,41 +1,47 @@
 {
-  "title": "Goohaitools-comfyui",
-  "description": "LoneSea ComfyUI Custom Node Collection, Batch Processing Practical Toolbox.",
-  "author": "goohai",
-  "tags": ["Goohai", "tool", "utility", "image-processing", "face-detection"],
+  "title": "LoneSeaTools-EN",
+  "description": "LoneSea ComfyUI Custom Node Collection, Batch Processing Practical Toolbox. English translation fork.",
+  "author": "goohai (English fork: Cosmic Crafter)",
+  "tags": [
+    "Goohai",
+    "tool",
+    "utility",
+    "image-processing",
+    "face-detection"
+  ],
   "install_mode": "copy",
   "files": [
     {
       "src": "nodes/*.py",
-      "dst": "custom_nodes/Goohaitools-comfyui/nodes/"
+      "dst": "custom_nodes/LoneSeaTools-EN/nodes/"
     },
     {
       "src": "fonts/",
-      "dst": "custom_nodes/Goohaitools-comfyui/fonts/"
+      "dst": "custom_nodes/LoneSeaTools-EN/fonts/"
     },
     {
       "src": "web/",
-      "dst": "custom_nodes/Goohaitools-comfyui/web/"
+      "dst": "custom_nodes/LoneSeaTools-EN/web/"
     },
     {
       "src": "requirements.txt",
-      "dst": "custom_nodes/Goohaitools-comfyui/"
+      "dst": "custom_nodes/LoneSeaTools-EN/"
     },
     {
       "src": "shape_predictor_5_face_landmarks.dat",
-      "dst": "custom_nodes/Goohaitools-comfyui/"
+      "dst": "custom_nodes/LoneSeaTools-EN/"
     },
     {
       "src": "__init__.py",
-      "dst": "custom_nodes/Goohaitools-comfyui/"
+      "dst": "custom_nodes/LoneSeaTools-EN/"
     },
     {
       "src": "extension.json",
-      "dst": "custom_nodes/Goohaitools-comfyui/"
+      "dst": "custom_nodes/LoneSeaTools-EN/"
     },
     {
       "src": ".gitignore",
-      "dst": "custom_nodes/Goohaitools-comfyui/"
+      "dst": "custom_nodes/LoneSeaTools-EN/"
     }
   ]
 }

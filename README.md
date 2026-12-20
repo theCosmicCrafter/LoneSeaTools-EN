@@ -1,4 +1,13 @@
-# Goohaitools-ComfyUI Guhai Toolbox
+# LoneSeaTools-EN — English fork of Goohaitools-ComfyUI
+
+> English-language fork of **[Goohaitools-comfyui](https://github.com/goohai/Goohaitools-comfyui)** by **goohai**.
+> All credit for the nodes goes to the original author; this fork carries the
+> English translation of UI labels, options, comments, and docs, plus minor
+> consistency fixes. Licensed under **GPL v3** like the original (see `LICENSE`).
+> Node type keys are unchanged, so workflows saved against the original pack
+> keep working here.
+
+# Guhai Toolbox (Original README follows)
 
 [![GitHub](https://img.shields.io/badge/GitHub-Goohaitools--comfyui-1E90FF?style=flat-square)](https://github.com/goohai/Goohaitools-comfyui)
 [![Bilibili](https://img.shields.io/badge/Bilibili-GuHaiFOTO-FF69B4?style=flat-square&logo=bilibili)](https://space.bilibili.com/1194488958)
