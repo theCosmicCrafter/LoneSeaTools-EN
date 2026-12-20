@@ -503,10 +503,11 @@ class GuHaiIDPhotoCrop:
             # Example: "1-inch (2.5 x 3.5 cm)" or "ID Card Electronic (358 x 441 pixels DPI: 350)"
             try:
                 # Extract content within parentheses
-                start_idx = preset_size.find('（')
-                end_idx = preset_size.find('）')
+                normalized = preset_size.replace('(', '（').replace(')', '）')
+                start_idx = normalized.find('（')
+                end_idx = normalized.find('）')
                 if start_idx != -1 and end_idx != -1:
-                    content = preset_size[start_idx+1:end_idx]
+                    content = normalized[start_idx+1:end_idx]
                     # Determine whether centimeters or pixels
                     if 'cm' in content:
                         # Centimeter format: "2.5 x 3.5 cm"
@@ -539,6 +540,12 @@ class GuHaiIDPhotoCrop:
         else:  # pixels
             output_width_px = int(final_width)
             output_height_px = int(final_height)
+
+        if output_width_px <= 0 or output_height_px <= 0:
+            raise ValueError(
+                f"ID Photo Crop: computed output size is {output_width_px}x{output_height_px}px — "
+                "set a valid preset_size or enter custom_width/custom_height with unit"
+            )
 
         # Get keypoints
         keypoints = target_face["keypoints"]
